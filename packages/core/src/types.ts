@@ -8,18 +8,29 @@ export interface ActionMetadata {
   sideEffects?: string[];
 }
 
+export interface Logger {
+  info(message: string, ...args: any[]): void;
+  warn(message: string, ...args: any[]): void;
+  error(message: string, ...args: any[]): void;
+  debug(message: string, ...args: any[]): void;
+}
+
 export interface ActionContext {
   userId?: string;
   sessionId: string;
   componentId: string;
 
-  // Access to component state (via React context)
+  // Access to component state
   getState: <T>() => T;
   setState: <T>(updater: T | ((prev: T) => T)) => void;
 
   // UI feedback
   showToast: (message: string, type: 'success' | 'error' | 'info') => void;
   requestConfirmation: (message: string) => Promise<boolean>;
+
+  // Production utilities
+  logger: Logger;
+  metadata?: Record<string, any>; // Arbitrary context metadata
 }
 
 export interface ActionConfig<TInput, TOutput> {
@@ -36,9 +47,9 @@ export interface ActionConfig<TInput, TOutput> {
 
 export interface RegisteredAction {
   id: string; // generated at runtime
-  name?: string; // e.g. "trimClip"
+  name?: string;
   componentId: string;
-  componentName?: string; // e.g. "VideoEditor"
+  componentName?: string;
   schema: z.ZodType<any>;
   metadata: ActionMetadata;
   execute: (input: any, ctx: ActionContext) => Promise<any>;

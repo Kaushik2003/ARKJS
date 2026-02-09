@@ -9,6 +9,7 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@arkjs/ai": "workspace:^",
     "@arkjs/core": "workspace:*",
     "@arkjs/runtime": "workspace:*",
     "next": "^14.1.0",
