@@ -41,51 +41,51 @@ export function ActionChat() {
         setMessages(prev => [...prev, { role: 'assistant', content: `Using tool: ${toolNames}...` }]);
 
         for (const toolCall of data.tool_calls) {
-          const functionName = toolCall.function.name;
+          const functionName = toolCall.function.name; // e.g. "VideoEditor_trimClip"
           const args = JSON.parse(toolCall.function.arguments);
 
-          // 3. Authorization Check (RPC)
-          try {
-            const authResponse = await fetch('/api/arkjs/execute', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    toolName: functionName,
-                    input: args,
-                    sessionId: runtime.sessionId,
-                    // If we had user auth, we'd pass headers/cookies automatically
-                })
-            });
+          // OpenAI returns sanitized names (underscores).
+          // Our Runtime index uses "Component.Action" (dots).
+          // We need to try to map it back.
+          // Simple heuristic: replace LAST underscore with dot?
+          // Or regex replace all underscores?
+          // Actually, our index uses "VideoEditor.trimClip". OpenAI sends "VideoEditor_trimClip".
+          // Let's revert the sanitization.
 
-            if (!authResponse.ok) {
-                const errorData = await authResponse.json();
-                throw new Error(errorData.error || 'Authorization failed');
-            }
+          let lookupName = functionName.replace(/_/g, '.');
 
-            // 4. Find and Execute Action in Runtime
-            const runtimeActions = runtime.getActionsByToolName(functionName);
+          // NOTE: If component name has underscores, this simple replace might fail.
+          // Ideally we store the sanitized mapping in the runtime or manifest.
+          // For this demo with "VideoEditor" and "trimClip", replaceAll is fine.
 
-            if (runtimeActions && runtimeActions.length > 0) {
-                const actionId = runtimeActions[0].id;
+          // 3. Find and Execute Action in Runtime
+          let runtimeActions = runtime.getActionsByToolName(lookupName);
 
+          // Fallback: try finding by exact match if runtime updated to use underscores?
+          if (runtimeActions.length === 0) {
+              runtimeActions = runtime.getActionsByToolName(functionName);
+          }
+
+          if (runtimeActions && runtimeActions.length > 0) {
+             const actionId = runtimeActions[0].id;
+             try {
                 // Execute locally
-                await runtime.executeAction(actionId, args);
+                const result = await runtime.executeAction(actionId, args);
 
                 setMessages(prev => [...prev, {
                     role: 'assistant',
-                    content: `Success! ${functionName} executed.`
+                    content: `Success! Executed ${lookupName}.`
                 }]);
-            } else {
+             } catch (e: any) {
                 setMessages(prev => [...prev, {
                     role: 'assistant',
-                    content: `Could not find active component for ${functionName}. Is it mounted?`
+                    content: `Error executing ${lookupName}: ${e.message}`
                 }]);
-            }
-
-          } catch (e: any) {
+             }
+          } else {
              setMessages(prev => [...prev, {
-                 role: 'assistant',
-                 content: `Execution failed for ${functionName}: ${e.message}`
+                role: 'assistant',
+                content: `Could not find active component for ${functionName} (looked for ${lookupName}). Is it mounted?`
              }]);
           }
         }

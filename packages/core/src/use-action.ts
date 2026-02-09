@@ -43,14 +43,15 @@ export function useAction<TInput, TOutput>(
     const validated = config.schema.parse(input);
 
     // Create context for immediate execution
+    // Fix: Bind runtime methods to preserve 'this' context
     const ctx: ActionContext = {
       sessionId: runtime.sessionId,
       componentId,
       userId: runtime.userId,
       getState: () => runtime.getComponentState(componentId),
       setState: (updater) => runtime.setComponentState(componentId, updater),
-      showToast: runtime.showToast,
-      requestConfirmation: runtime.requestConfirmation
+      showToast: (msg, type) => runtime.showToast(msg, type),
+      requestConfirmation: (msg) => runtime.requestConfirmation(msg)
     };
 
     return config.execute(validated, ctx);
