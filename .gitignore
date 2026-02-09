@@ -1,0 +1,11 @@
+node_modules
+dist
+.turbo
+.next
+.DS_Store
+*.log
+packages/*/node_modules
+examples/*/node_modules
+packages/*/dist
+examples/*/dist
+examples/*/.next

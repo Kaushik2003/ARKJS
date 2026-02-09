@@ -1,0 +1,15 @@
+{
+  "tools": [
+    {
+      "id": "VideoEditor.trimClip",
+      "name": "trimClip",
+      "component": "VideoEditor",
+      "description": "Trim a video clip to a specific time range",
+      "prompts": [
+        "\"trim the intro to 5 seconds\"",
+        "\"cut the video from 10 to 20 seconds\""
+      ],
+      "filePath": "src/components/VideoEditor.tsx"
+    }
+  ]
+}
