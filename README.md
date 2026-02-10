@@ -1,4 +1,4 @@
-# ArkJS
+# ArkJS: Let the AI do the grunt work across your screen!
 
 ArkJS bridges your React UI components with AI tools through compile-time extraction and runtime orchestration.
 
