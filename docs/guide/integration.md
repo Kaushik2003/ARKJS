@@ -85,7 +85,11 @@ export function SmartCounter() {
   return (
     <div className="p-4 border rounded">
       <h2>Count: {count}</h2>
+<<<<<<< HEAD
       <button
+=======
+      <button
+>>>>>>> origin/main
         onClick={() => increment({ amount: 1 })}
         disabled={state.isPending}
       >
@@ -112,7 +116,11 @@ export async function POST(req: Request) {
 
   // Initialize the LLM provider
   const llm = new OpenAIProvider(process.env.OPENAI_API_KEY!);
+<<<<<<< HEAD
 
+=======
+
+>>>>>>> origin/main
   // Call the LLM with the available tools
   const response = await llm.chat({
     messages,
