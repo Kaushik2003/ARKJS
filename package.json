@@ -9,9 +9,10 @@
     "clean": "turbo run clean"
   },
   "devDependencies": {
-    "turbo": "latest",
     "prettier": "latest",
-    "typescript": "latest"
+    "turbo": "latest",
+    "typescript": "latest",
+    "vitest": "^4.0.18"
   },
   "engines": {
     "node": ">=18"

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useArkRuntime } from '@arkjs/core';
 
 export function ActionChat() {
-  const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant', content: string }>>([]);
+  const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant' | 'system', content: string }>>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const runtime = useArkRuntime();
@@ -15,17 +15,27 @@ export function ActionChat() {
     const userInput = input;
     const userMsg = { role: 'user' as const, content: userInput };
 
+    // Inject system context if available
+    const systemContext = await runtime.getGlobalContext();
+    const contextMsg = {
+        role: 'system' as const,
+        content: `Current UI Context: ${JSON.stringify(systemContext)}`
+    };
+
+    // We don't necessarily need to show the system message in the UI, but we send it to the LLM.
+    const newMessages = [...messages, userMsg];
+
     setMessages(prev => [...prev, userMsg]);
     setInput('');
     setIsLoading(true);
 
     try {
-      // 1. Call Chat API
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: messages.concat(userMsg).map(m => ({ role: m.role, content: m.content }))
+          // Prepend context to the conversation history for this request
+          messages: [contextMsg, ...newMessages].map(m => ({ role: m.role, content: m.content }))
         })
       });
 
@@ -35,33 +45,17 @@ export function ActionChat() {
         throw new Error(data.error);
       }
 
-      // 2. Handle Tool Calls
       if (data.tool_calls) {
         const toolNames = data.tool_calls.map((tc: any) => tc.function.name).join(', ');
         setMessages(prev => [...prev, { role: 'assistant', content: `Using tool: ${toolNames}...` }]);
 
         for (const toolCall of data.tool_calls) {
-          const functionName = toolCall.function.name; // e.g. "VideoEditor_trimClip"
+          const functionName = toolCall.function.name;
           const args = JSON.parse(toolCall.function.arguments);
-
-          // OpenAI returns sanitized names (underscores).
-          // Our Runtime index uses "Component.Action" (dots).
-          // We need to try to map it back.
-          // Simple heuristic: replace LAST underscore with dot?
-          // Or regex replace all underscores?
-          // Actually, our index uses "VideoEditor.trimClip". OpenAI sends "VideoEditor_trimClip".
-          // Let's revert the sanitization.
 
           let lookupName = functionName.replace(/_/g, '.');
 
-          // NOTE: If component name has underscores, this simple replace might fail.
-          // Ideally we store the sanitized mapping in the runtime or manifest.
-          // For this demo with "VideoEditor" and "trimClip", replaceAll is fine.
-
-          // 3. Find and Execute Action in Runtime
           let runtimeActions = runtime.getActionsByToolName(lookupName);
-
-          // Fallback: try finding by exact match if runtime updated to use underscores?
           if (runtimeActions.length === 0) {
               runtimeActions = runtime.getActionsByToolName(functionName);
           }
@@ -69,8 +63,22 @@ export function ActionChat() {
           if (runtimeActions && runtimeActions.length > 0) {
              const actionId = runtimeActions[0].id;
              try {
-                // Execute locally
-                const result = await runtime.executeAction(actionId, args);
+                const authResponse = await fetch('/api/arkjs/execute', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        toolName: lookupName,
+                        input: args,
+                        sessionId: runtime.sessionId
+                    })
+                });
+
+                if (!authResponse.ok) {
+                    const err = await authResponse.json();
+                    throw new Error(err.error || 'Server rejected action execution');
+                }
+
+                await runtime.executeAction(actionId, args);
 
                 setMessages(prev => [...prev, {
                     role: 'assistant',
@@ -85,12 +93,11 @@ export function ActionChat() {
           } else {
              setMessages(prev => [...prev, {
                 role: 'assistant',
-                content: `Could not find active component for ${functionName} (looked for ${lookupName}). Is it mounted?`
+                content: `Could not find active component for ${functionName}. Is it mounted?`
              }]);
           }
         }
       } else if (data.content) {
-        // Normal text response
         setMessages(prev => [...prev, { role: 'assistant', content: data.content }]);
       } else {
         setMessages(prev => [...prev, { role: 'assistant', content: "No response from AI." }]);
@@ -112,7 +119,7 @@ export function ActionChat() {
         </span>
       </div>
       <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-gray-800 h-64">
-        {messages.map((msg, i) => (
+        {messages.filter(m => m.role !== 'system').map((msg, i) => (
           <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             <div className={`max-w-[85%] p-2 rounded-lg text-sm ${
               msg.role === 'user'
@@ -125,7 +132,7 @@ export function ActionChat() {
         ))}
         {messages.length === 0 && (
           <div className="text-gray-500 text-center text-xs mt-10 italic">
-            Try &quot;Trim the clip to 5 seconds&quot;
+            Try &quot;Make the card look spooky&quot;
           </div>
         )}
       </div>

@@ -88,6 +88,37 @@ export class ArkJSRuntime implements RuntimeInterface {
     return Array.from(this.actions.values());
   }
 
+  /**
+   * Returns a simplified state snapshot of all registered components.
+   * This logic assumes components store their state in the runtime via `setComponentState`.
+   * Note: The current `useAction` implementation DOES NOT auto-sync local React state to the runtime.
+   * Components need to explicitly call `setComponentState` or we need to enhance `useAction` to do so.
+   *
+   * For V1, we will return the state managed by `setComponentState`.
+   */
+  async getGlobalContext(): Promise<Record<string, any>> {
+    const context: Record<string, any> = {};
+
+    for (const [componentId, state] of this.componentState.entries()) {
+        // Find the component name associated with this ID if possible
+        let componentName = 'UnknownComponent';
+        // Scan actions to find one matching this componentId to get the name
+        for (const action of this.actions.values()) {
+            if (action.componentId === componentId && action.componentName) {
+                componentName = action.componentName;
+                break;
+            }
+        }
+
+        if (!context[componentName]) {
+            context[componentName] = [];
+        }
+        context[componentName].push(state);
+    }
+
+    return context;
+  }
+
   getComponentState(componentId: string): any {
     return this.componentState.get(componentId);
   }
@@ -99,10 +130,6 @@ export class ArkJSRuntime implements RuntimeInterface {
 
   /**
    * Executes an action. This is the critical path for AI -> UI control.
-   *
-   * @param actionId - The ID of the specific component action instance.
-   * @param input - The arguments provided by the AI (or caller).
-   * @param ctxOverride - Optional context overrides (e.g. for testing).
    */
   async executeAction(actionId: string, input: any, ctxOverride: Partial<ActionContext> = {}): Promise<any> {
     const action = this.actions.get(actionId);
