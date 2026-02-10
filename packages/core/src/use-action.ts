@@ -42,6 +42,8 @@ export function useAction<TInput, TOutput>(
   const runtime = useArkRuntime();
   const componentId = useId();
   const actionIdRef = useRef<string | null>(null);
+  const executeRef = useRef(config.execute);
+  executeRef.current = config.execute;
 
   const [state, setState] = useState<UseActionResult<TOutput>>({
     data: null,
@@ -60,7 +62,7 @@ export function useAction<TInput, TOutput>(
       name: config.name,
       schema: config.schema,
       execute: async (input: any, ctx: ActionContext) => {
-          return config.execute(input, ctx);
+          return executeRef.current(input, ctx);
       },
       metadata: {
         description: config.description,
@@ -96,7 +98,7 @@ export function useAction<TInput, TOutput>(
           setState: (updater) => runtime.setComponentState(componentId, updater),
           showToast: (msg, type) => runtime.showToast(msg, type),
           requestConfirmation: (msg) => runtime.requestConfirmation(msg),
-          logger: (runtime as any).logger || console
+          logger: runtime.logger
         };
 
         const result = await config.execute(validated, ctx);
