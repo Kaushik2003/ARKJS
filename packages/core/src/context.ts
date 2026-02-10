@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import { RegisteredAction, ActionContext } from './types';
+import { RegisteredAction, ActionContext, Logger } from './types';
 
 /**
  * Interface defining the capabilities of the ArkJS Runtime.
@@ -47,6 +47,9 @@ export interface RuntimeInterface {
   // Global context properties
   sessionId: string;
   userId?: string;
+
+  // Logging
+  logger: Logger;
 
   // UI Integration
   showToast: (msg: string, type: 'success' | 'error' | 'info') => void;

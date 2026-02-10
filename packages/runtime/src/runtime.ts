@@ -27,6 +27,9 @@ export class ArkJSRuntime implements RuntimeInterface {
   // This allows O(1) lookup when the LLM asks to run "CardDesigner.updateContent"
   private actionIndex = new Map<string, Set<string>>();
 
+  // Fast lookup: componentId -> componentName for getGlobalContext
+  private componentNameIndex = new Map<string, string>();
+
   public sessionId: string;
   public userId?: string;
   public logger: Logger;
@@ -56,6 +59,11 @@ export class ArkJSRuntime implements RuntimeInterface {
         this.actionIndex.set(key, new Set());
       }
       this.actionIndex.get(key)!.add(id);
+    }
+
+    // Track componentId -> componentName for fast context lookup
+    if (action.componentName) {
+      this.componentNameIndex.set(action.componentId, action.componentName);
     }
 
     this.logger.debug(`Registered action: ${id} (${action.componentName || '?'}.${action.name || '?'})`);
@@ -100,15 +108,7 @@ export class ArkJSRuntime implements RuntimeInterface {
     const context: Record<string, any> = {};
 
     for (const [componentId, state] of this.componentState.entries()) {
-        // Find the component name associated with this ID if possible
-        let componentName = 'UnknownComponent';
-        // Scan actions to find one matching this componentId to get the name
-        for (const action of this.actions.values()) {
-            if (action.componentId === componentId && action.componentName) {
-                componentName = action.componentName;
-                break;
-            }
-        }
+        const componentName = this.componentNameIndex.get(componentId) || 'UnknownComponent';
 
         if (!context[componentName]) {
             context[componentName] = [];
