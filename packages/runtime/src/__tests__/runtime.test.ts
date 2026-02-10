@@ -139,6 +139,9 @@ describe('ArkJSRuntime', () => {
       });
 
       await expect(runtime.executeAction(id, { title: 123 })).rejects.toThrow();
+      // The execute function should not be called when validation fails
+      const action = runtime.getRegisteredActions().find(a => a.id === id);
+      expect(action?.execute).not.toHaveBeenCalled();
     });
 
     it('should throw for non-existent action ID', async () => {
