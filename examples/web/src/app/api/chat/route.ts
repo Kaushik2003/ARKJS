@@ -2,21 +2,26 @@
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
-import { OpenAIProvider, MockProvider, LLMProvider, ChatRequest } from '@arkjs/ai';
+import { OpenAIProvider, GeminiProvider, MockProvider, LLMProvider, ChatRequest } from '@arkjs/ai';
 
 export async function POST(req: NextRequest) {
   try {
     const { messages } = await req.json();
 
     let provider: LLMProvider;
-    if (process.env.OPENAI_API_KEY) {
+
+    // Select Provider based on Env Vars
+    if (process.env.AI_PROVIDER === 'gemini' && process.env.GOOGLE_API_KEY) {
+        provider = new GeminiProvider(process.env.GOOGLE_API_KEY);
+    } else if (process.env.OPENAI_API_KEY) {
         provider = new OpenAIProvider(process.env.OPENAI_API_KEY);
     } else {
         provider = new MockProvider();
     }
 
-    if (!process.env.OPENAI_API_KEY) {
+    if (provider instanceof MockProvider) {
         const lastUserMessage = messages[messages.length - 1].content.toLowerCase();
+        // Mock responses for demo
         if (lastUserMessage.includes('hello')) {
             return NextResponse.json({
                 role: 'assistant',
@@ -36,7 +41,7 @@ export async function POST(req: NextRequest) {
         }
         return NextResponse.json({
             role: 'assistant',
-            content: "I'm running in mock mode. Set OPENAI_API_KEY to use real AI."
+            content: "I'm running in mock mode. Set OPENAI_API_KEY or GOOGLE_API_KEY to use real AI."
         });
     }
 
@@ -47,11 +52,7 @@ export async function POST(req: NextRequest) {
         const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
 
         tools = manifest.tools.map((tool: any) => {
-          // Use extracted schema directly!
-          // Fallback to empty object if schema extraction failed but it shouldn't now.
           const parameters = tool.schema || { type: 'object', properties: {} };
-
-          // Sanitize name for OpenAI (CardDesigner.updateContent -> CardDesigner_updateContent)
           const sanitizedName = tool.id.replace(/\./g, '_');
 
           return {

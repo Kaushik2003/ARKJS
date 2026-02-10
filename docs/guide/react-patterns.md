@@ -64,13 +64,21 @@ function CheckoutForm() {
     execute: async ({ address }, ctx) => {
       // 1. Show processing toast
       ctx.showToast('Processing order...', 'info');
+<<<<<<< HEAD
 
+=======
+
+>>>>>>> origin/main
       // 2. Perform logic
       await processPayment(address);
 
       // 3. Navigate
       router.push('/success');
+<<<<<<< HEAD
 
+=======
+
+>>>>>>> origin/main
       return { orderId: '123' };
     }
   }, 'CheckoutForm');
