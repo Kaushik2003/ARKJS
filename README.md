@@ -2,7 +2,7 @@
 
 ArkJS bridges your React UI components with AI tools through compile-time extraction and runtime orchestration.
 
-> **[Read the Documentation](./docs)**
+> **[Read the Documentation](./docs/index.md)**
 
 ## Features
 
@@ -75,13 +75,12 @@ pnpm dev
 
 Visit `http://localhost:3000` to interact with the AI-enabled UI.
 
-## Architecture
+## Documentation
 
-1.  **Compiler**: Scans code for `useAction`, extracts Zod schemas, and generates `.arkjs/tools.json`.
-2.  **Runtime**: Registers actions at runtime.
-3.  **Chat**: LLM uses the manifest to decide which tool to call.
-4.  **Verification**: Tool calls are authorized via `/api/arkjs/execute` (RPC).
-5.  **Execution**: Client runtime executes the action, updating UI state.
+*   **[Integration Guide](./docs/guide/integration.md)**
+*   **[React Patterns](./docs/guide/react-patterns.md)**
+*   **[Architecture Overview](./docs/core/architecture.md)**
+*   **[API Reference](./docs/api/reference.md)**
 
 ## License
 
