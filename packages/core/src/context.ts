@@ -34,6 +34,12 @@ export interface RuntimeInterface {
    */
   getRegisteredActions(): RegisteredAction[];
 
+  /**
+   * Returns a snapshot of the current UI state from registered components.
+   * This allows sending the "screen context" to the LLM.
+   */
+  getGlobalContext(): Promise<Record<string, any>>;
+
   // Component State Management
   getComponentState(componentId: string): any;
   setComponentState(componentId: string, state: any): void;
