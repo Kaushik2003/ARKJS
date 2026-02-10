@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { OpenAIProvider, MockProvider, LLMProvider, ChatRequest } from '@arkjs/ai';
-import { SCHEMA_REGISTRY } from '@/arkjs/schema';
 
 export async function POST(req: NextRequest) {
   try {
@@ -17,7 +16,6 @@ export async function POST(req: NextRequest) {
     }
 
     if (!process.env.OPENAI_API_KEY) {
-        // Mock fallback logic remains
         const lastUserMessage = messages[messages.length - 1].content.toLowerCase();
         if (lastUserMessage.includes('trim')) {
             return NextResponse.json({
@@ -50,7 +48,8 @@ export async function POST(req: NextRequest) {
         const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
 
         tools = manifest.tools.map((tool: any) => {
-          const parameters = SCHEMA_REGISTRY[tool.name] || { type: 'object', properties: {} };
+          // Use extracted schema directly!
+          const parameters = tool.schema || { type: 'object', properties: {} };
           const sanitizedName = tool.id.replace(/\./g, '_');
 
           return {
