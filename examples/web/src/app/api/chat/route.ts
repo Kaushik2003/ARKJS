@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
 
     if (!process.env.OPENAI_API_KEY) {
         const lastUserMessage = messages[messages.length - 1].content.toLowerCase();
-        if (lastUserMessage.includes('trim')) {
+        if (lastUserMessage.includes('hello')) {
             return NextResponse.json({
                 role: 'assistant',
                 content: null,
@@ -25,11 +25,10 @@ export async function POST(req: NextRequest) {
                     id: 'call_mock_123',
                     type: 'function',
                     function: {
-                        name: 'VideoEditor_trimClip',
+                        name: 'CardDesigner_updateContent',
                         arguments: JSON.stringify({
-                            clipId: 'clip_1',
-                            startTime: 0,
-                            endTime: 5
+                            title: 'Happy Birthday!',
+                            message: 'Hope you have a fantastic day.'
                         })
                     }
                 }]
@@ -49,7 +48,10 @@ export async function POST(req: NextRequest) {
 
         tools = manifest.tools.map((tool: any) => {
           // Use extracted schema directly!
+          // Fallback to empty object if schema extraction failed but it shouldn't now.
           const parameters = tool.schema || { type: 'object', properties: {} };
+
+          // Sanitize name for OpenAI (CardDesigner.updateContent -> CardDesigner_updateContent)
           const sanitizedName = tool.id.replace(/\./g, '_');
 
           return {

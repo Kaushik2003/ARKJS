@@ -1,35 +1,57 @@
 {
   "tools": [
     {
-      "id": "VideoEditor.trimClip",
-      "name": "trimClip",
-      "component": "VideoEditor",
-      "description": "Trim a video clip to a specific time range",
-      "prompts": [
-        "\"trim the intro to 5 seconds\"",
-        "\"cut the video from 10 to 20 seconds\""
-      ],
-      "filePath": "src/components/VideoEditor.tsx",
+      "id": "CardDesigner.updateContent",
+      "name": "updateContent",
+      "component": "CardDesigner",
+      "description": "Update the text content of the card",
+      "prompts": [],
+      "filePath": "src/components/CardDesigner.tsx",
       "schema": {
         "type": "object",
         "properties": {
-          "clipId": {
+          "title": {
             "type": "string",
-            "description": "ID of the clip to trim"
+            "description": "The main headline of the card"
           },
-          "startTime": {
-            "type": "number",
-            "description": "Start time in seconds"
-          },
-          "endTime": {
-            "type": "number",
-            "description": "End time in seconds"
+          "message": {
+            "type": "string",
+            "description": "The body text or message"
           }
         },
         "required": [
-          "clipId",
-          "startTime",
-          "endTime"
+          "title",
+          "message"
+        ]
+      }
+    },
+    {
+      "id": "CardDesigner.updateStyle",
+      "name": "updateStyle",
+      "component": "CardDesigner",
+      "description": "Update the visual style/colors of the card",
+      "prompts": [],
+      "filePath": "src/components/CardDesigner.tsx",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "backgroundColor": {
+            "type": "string",
+            "description": "Hex color code for background"
+          },
+          "textColor": {
+            "type": "string",
+            "description": "Hex color code for text"
+          },
+          "borderColor": {
+            "type": "string",
+            "description": "Hex color code for border"
+          }
+        },
+        "required": [
+          "backgroundColor",
+          "textColor",
+          "borderColor"
         ]
       }
     }
