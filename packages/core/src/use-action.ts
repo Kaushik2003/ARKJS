@@ -3,6 +3,9 @@ import { z } from 'zod';
 import { useArkRuntime } from './context';
 import { ActionConfig, ActionContext, ActionMetadata } from './types';
 
+/**
+ * State object representing the current status of an action execution.
+ */
 export interface UseActionResult<TOutput> {
   data: TOutput | null;
   error: Error | null;
@@ -11,6 +14,27 @@ export interface UseActionResult<TOutput> {
   isSuccess: boolean;
 }
 
+/**
+ * Hook to register and manage a UI action that can be exposed to AI agents.
+ *
+ * @param config - Configuration for the action, including schema and execution logic.
+ * @param componentName - Optional override for the component name (used for tool ID generation).
+ *                        If not provided, the runtime generates a unique ID, but providing it
+ *                        helps align with the compiler-extracted manifest.
+ *
+ * @returns A tuple containing:
+ *          1. The trigger function to execute the action manually.
+ *          2. The current state of the action (loading, error, data).
+ *
+ * @example
+ * ```tsx
+ * const [updateTitle, state] = useAction({
+ *   name: 'updateTitle',
+ *   schema: z.object({ title: z.string() }),
+ *   execute: async ({ title }) => { ... }
+ * }, 'MyComponent');
+ * ```
+ */
 export function useAction<TInput, TOutput>(
   config: ActionConfig<TInput, TOutput>,
   componentName?: string
@@ -27,6 +51,8 @@ export function useAction<TInput, TOutput>(
     isSuccess: false
   });
 
+  // Register the action with the runtime when the component mounts.
+  // This allows the runtime (and the AI) to know this tool is currently available on screen.
   useEffect(() => {
     actionIdRef.current = runtime.register({
       componentId,
@@ -52,12 +78,16 @@ export function useAction<TInput, TOutput>(
     };
   }, [componentId, runtime, config.name, componentName]);
 
+  // The callable function wrapper.
+  // This handles validation, state updates, and context injection.
   const trigger = useCallback(async (input: TInput) => {
     setState(prev => ({ ...prev, isPending: true, error: null, isError: false, isSuccess: false }));
 
     try {
+        // Validate input against Zod schema at runtime
         const validated = config.schema.parse(input);
 
+        // Inject runtime capabilities (state access, toasts, confirmation) into the action context
         const ctx: ActionContext = {
           sessionId: runtime.sessionId,
           componentId,
@@ -88,7 +118,6 @@ export function useAction<TInput, TOutput>(
             isError: true,
             isSuccess: false
         });
-        // Still throw so the caller can catch if they want await behavior
         throw error;
     }
   }, [config, componentId, runtime]);

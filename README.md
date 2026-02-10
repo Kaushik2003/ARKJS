@@ -2,6 +2,8 @@
 
 ArkJS bridges your React UI components with AI tools through compile-time extraction and runtime orchestration.
 
+> **[Read the Documentation](./docs)**
+
 ## Features
 
 *   **@arkjs/core**: Hooks and types for defining UI actions.
@@ -9,7 +11,7 @@ ArkJS bridges your React UI components with AI tools through compile-time extrac
 *   **@arkjs/compiler**: Next.js/Webpack plugin for extracting tool metadata and Zod schemas.
 *   **@arkjs/ai**: LLM-agnostic interface for chat providers (OpenAI, etc).
 
-## Getting Started
+## Quick Start
 
 ### 1. Installation
 
@@ -61,11 +63,7 @@ export function CardDesigner() {
 }
 ```
 
-### 4. Setup Backend API
-
-Create an API route at `/api/chat` (or similar) to handle LLM requests using `@arkjs/ai`. The compiler automatically generates `.arkjs/tools.json` which you can feed into the provider.
-
-### 5. Run the Project
+### 4. Run the Project
 
 Build the packages and run the example:
 
@@ -79,7 +77,7 @@ Visit `http://localhost:3000` to interact with the AI-enabled UI.
 
 ## Architecture
 
-1.  **Compiler**: Scans code for `useAction`, extracts Zod schemas (using static AST analysis), and generates `.arkjs/tools.json`.
+1.  **Compiler**: Scans code for `useAction`, extracts Zod schemas, and generates `.arkjs/tools.json`.
 2.  **Runtime**: Registers actions at runtime.
 3.  **Chat**: LLM uses the manifest to decide which tool to call.
 4.  **Verification**: Tool calls are authorized via `/api/arkjs/execute` (RPC).

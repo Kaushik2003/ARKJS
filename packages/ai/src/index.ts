@@ -24,10 +24,17 @@ export interface ChatResponse {
   message: ChatMessage;
 }
 
+/**
+ * Interface for LLM Providers.
+ * Implementing this allows swapping OpenAI for Anthropic, Mistral, or local models.
+ */
 export interface LLMProvider {
   chat(request: ChatRequest): Promise<ChatResponse>;
 }
 
+/**
+ * OpenAI implementation of the LLMProvider.
+ */
 export class OpenAIProvider implements LLMProvider {
   private client: OpenAI;
   private model: string;
@@ -56,14 +63,16 @@ export class OpenAIProvider implements LLMProvider {
   }
 }
 
+/**
+ * Mock provider for testing and offline demos.
+ * Responds to specific keywords with hardcoded tool calls.
+ */
 export class MockProvider implements LLMProvider {
   async chat(request: ChatRequest): Promise<ChatResponse> {
     const lastMsg = request.messages[request.messages.length - 1];
     const content = lastMsg.content?.toLowerCase() || '';
 
-    // Simple heuristic for demo
     if (content.includes('trim')) {
-      // Find a trim tool if available
       const trimTool = request.tools?.find(t => t.function.name.toLowerCase().includes('trim'));
 
       if (trimTool) {
@@ -93,7 +102,7 @@ export class MockProvider implements LLMProvider {
     return {
       message: {
         role: 'assistant',
-        content: 'I am a mock AI. I can only handle "trim" requests in this demo mode.'
+        content: 'I am a mock AI. I can only handle specific requests in this demo mode.'
       }
     };
   }
