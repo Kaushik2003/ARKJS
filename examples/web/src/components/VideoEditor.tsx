@@ -19,7 +19,7 @@ export function VideoEditor() {
    * @auth authenticated
    * @sideEffect modifies-timeline
    */
-  const trimClip = useAction({
+  const [trimClip, trimState] = useAction({
     name: 'trimClip',
     schema: z.object({
       clipId: z.string().describe('ID of the clip to trim'),
@@ -29,18 +29,19 @@ export function VideoEditor() {
 
     execute: async ({ clipId, startTime, endTime }, ctx) => {
       console.log('trimClip called', { clipId, startTime, endTime });
-      // Validate clip exists
+
+      // Simulate network latency for demo
+      await new Promise(resolve => setTimeout(resolve, 1000));
+
       const clip = clips.find(c => c.id === clipId);
       if (!clip) {
         throw new Error(`Clip ${clipId} not found`);
       }
 
-      // Validate time range
       if (endTime <= startTime) {
         throw new Error('End time must be after start time');
       }
 
-      // Update clip
       const updatedClip = {
         ...clip,
         start: startTime,
@@ -60,7 +61,6 @@ export function VideoEditor() {
       };
     },
 
-    // Explicit metadata as backup or primary
     description: 'Trim video clip to specified time range',
     examplePrompts: [
       'trim the first clip to 5 seconds',
@@ -69,7 +69,7 @@ export function VideoEditor() {
     requiresConfirmation: true,
     authPolicy: 'authenticated',
     sideEffects: ['modifies-timeline']
-  }, 'VideoEditor'); // Pass component name context
+  }, 'VideoEditor');
 
   return (
     <div className="video-editor border border-gray-700 p-6 rounded-lg bg-gray-900 text-white w-full max-w-2xl mx-auto shadow-2xl">
@@ -90,11 +90,25 @@ export function VideoEditor() {
       <div className="controls border-t border-gray-700 pt-6">
         <h3 className="mb-3 text-gray-500 text-sm uppercase tracking-wider font-semibold">Manual Controls</h3>
         <button
-          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded transition-colors text-sm font-medium"
+          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           onClick={() => trimClip({ clipId: 'clip_1', startTime: 0, endTime: 5 })}
+          disabled={trimState.isPending}
         >
-          Run &quot;Trim Intro to 5s&quot;
+          {trimState.isPending ? (
+            <>
+              <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></div>
+              Trimming...
+            </>
+          ) : (
+            'Run "Trim Intro to 5s"'
+          )}
         </button>
+
+        {trimState.isError && (
+            <div className="mt-2 text-red-400 text-sm">
+                Error: {trimState.error?.message}
+            </div>
+        )}
       </div>
     </div>
   );

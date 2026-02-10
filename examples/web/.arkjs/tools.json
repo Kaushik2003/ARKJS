@@ -9,7 +9,29 @@
         "\"trim the intro to 5 seconds\"",
         "\"cut the video from 10 to 20 seconds\""
       ],
-      "filePath": "src/components/VideoEditor.tsx"
+      "filePath": "src/components/VideoEditor.tsx",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "clipId": {
+            "type": "string",
+            "description": "ID of the clip to trim"
+          },
+          "startTime": {
+            "type": "number",
+            "description": "Start time in seconds"
+          },
+          "endTime": {
+            "type": "number",
+            "description": "End time in seconds"
+          }
+        },
+        "required": [
+          "clipId",
+          "startTime",
+          "endTime"
+        ]
+      }
     }
   ]
 }
