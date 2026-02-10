@@ -38,12 +38,14 @@ graph TD
     *   Uses `ts-morph` to build an AST of your source code.
     *   Finds `useAction` calls and parses the Zod schema definitions.
     *   Generates `.arkjs/tools.json` which serves as the "contract" for the AI.
+    *   **[Read the Deep Dive](./compiler-internals.md)**
 
 2.  **Runtime (`@arkjs/runtime`)**:
     *   A React Context provider that acts as a central registry.
     *   Components register themselves when they mount.
     *   This allows the AI to "see" only what is currently on the screen.
     *   Handles execution flow, error catching, and logging.
+    *   **[Read the Deep Dive](./runtime-mechanics.md)**
 
 3.  **AI Layer (`@arkjs/ai`)**:
     *   Provides a standard interface (`LLMProvider`) to switch between OpenAI, Anthropic, etc.
