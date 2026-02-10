@@ -35,7 +35,7 @@ export function useAction<TInput, TOutput>(
         runtime.unregister(actionIdRef.current);
       }
     };
-  }, [componentId, runtime, config.name, componentName]); // Re-register if runtime or name changes
+  }, [componentId, runtime, config.name, componentName]);
 
   // Return callable function for UI
   return useCallback(async (input: TInput) => {
@@ -49,10 +49,17 @@ export function useAction<TInput, TOutput>(
       userId: runtime.userId,
       getState: () => runtime.getComponentState(componentId),
       setState: (updater) => runtime.setComponentState(componentId, updater),
-      showToast: runtime.showToast,
-      requestConfirmation: runtime.requestConfirmation
+      showToast: (msg, type) => runtime.showToast(msg, type),
+      requestConfirmation: (msg) => runtime.requestConfirmation(msg),
+      logger: (runtime as any).logger || console
     };
 
-    return config.execute(validated, ctx);
+    // Wrap execution in try/catch for robust UI handling
+    try {
+        return await config.execute(validated, ctx);
+    } catch (error) {
+        ctx.logger.error('Action execution failed inside component', error);
+        throw error;
+    }
   }, [config, componentId, runtime]);
 }

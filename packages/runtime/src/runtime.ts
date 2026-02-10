@@ -1,20 +1,27 @@
-import { ActionContext, RegisteredAction, RuntimeInterface } from '@arkjs/core';
+import { ActionContext, RegisteredAction, RuntimeInterface, Logger } from '@arkjs/core';
 import { z } from 'zod';
+
+class ConsoleLogger implements Logger {
+  info(message: string, ...args: any[]) { console.log(`[Info] ${message}`, ...args); }
+  warn(message: string, ...args: any[]) { console.warn(`[Warn] ${message}`, ...args); }
+  error(message: string, ...args: any[]) { console.error(`[Error] ${message}`, ...args); }
+  debug(message: string, ...args: any[]) { console.debug(`[Debug] ${message}`, ...args); }
+}
 
 export class ArkJSRuntime implements RuntimeInterface {
   private actions = new Map<string, RegisteredAction>();
   private componentState = new Map<string, any>();
   private listeners = new Set<(event: any) => void>();
-
-  // Index for fast lookup by componentName.actionName
   private actionIndex = new Map<string, Set<string>>();
 
   public sessionId: string;
   public userId?: string;
+  public logger: Logger;
 
-  constructor(options: { sessionId?: string; userId?: string } = {}) {
+  constructor(options: { sessionId?: string; userId?: string; logger?: Logger } = {}) {
     this.sessionId = options.sessionId || `session_${Math.random().toString(36).substring(2)}`;
     this.userId = options.userId;
+    this.logger = options.logger || new ConsoleLogger();
   }
 
   register(action: Omit<RegisteredAction, 'id'>): string {
@@ -31,7 +38,7 @@ export class ArkJSRuntime implements RuntimeInterface {
       this.actionIndex.get(key)!.add(id);
     }
 
-    console.log(`[ArkJS] Registered action: ${id} (${action.componentName || '?'}.${action.name || '?'})`);
+    this.logger.debug(`Registered action: ${id} (${action.componentName || '?'}.${action.name || '?'})`);
     return id;
   }
 
@@ -48,7 +55,7 @@ export class ArkJSRuntime implements RuntimeInterface {
        }
     }
     this.actions.delete(actionId);
-    console.log(`[ArkJS] Unregistered action: ${actionId}`);
+    this.logger.debug(`Unregistered action: ${actionId}`);
   }
 
   getActionsByToolName(toolName: string): RegisteredAction[] {
@@ -74,36 +81,45 @@ export class ArkJSRuntime implements RuntimeInterface {
     const action = this.actions.get(actionId);
 
     if (!action) {
-       throw new Error(`Action not found: ${actionId}`);
+       const error = new Error(`Action not found: ${actionId}`);
+       this.logger.error(error.message);
+       throw error;
     }
 
-    const validated = action.schema.parse(input);
+    try {
+        const validated = action.schema.parse(input);
 
-    const ctx: ActionContext = {
-      sessionId: this.sessionId,
-      userId: this.userId,
-      componentId: action.componentId,
-      getState: () => this.getComponentState(action.componentId),
-      setState: (updater) => this.setComponentState(action.componentId, updater),
-      showToast: this.showToast.bind(this),
-      requestConfirmation: this.requestConfirmation.bind(this),
-      ...ctxOverride
-    };
+        const ctx: ActionContext = {
+          sessionId: this.sessionId,
+          userId: this.userId,
+          componentId: action.componentId,
+          getState: () => this.getComponentState(action.componentId),
+          setState: (updater) => this.setComponentState(action.componentId, updater),
+          showToast: this.showToast.bind(this),
+          requestConfirmation: this.requestConfirmation.bind(this),
+          logger: this.logger,
+          ...ctxOverride
+        };
 
-    console.log(`[ArkJS] Executing action ${actionId}`, input);
-    const result = await action.execute(validated, ctx);
-    console.log(`[ArkJS] Action result`, result);
+        this.logger.info(`Executing action ${actionId}`, input);
+        const result = await action.execute(validated, ctx);
+        this.logger.info(`Action ${actionId} completed`, result);
 
-    return result;
+        return result;
+    } catch (error: any) {
+        this.logger.error(`Action ${actionId} failed`, error);
+        this.emit('error', { actionId, error });
+        throw error;
+    }
   }
 
   showToast(message: string, type: 'success' | 'error' | 'info') {
-    console.log(`[Toast] [${type}] ${message}`);
+    this.logger.info(`[Toast] [${type}] ${message}`);
     this.emit('toast', { message, type });
   }
 
   async requestConfirmation(message: string): Promise<boolean> {
-    console.log(`[Confirm] ${message}`);
+    this.logger.info(`[Confirm] ${message}`);
     if (typeof window !== 'undefined' && window.confirm) {
        return window.confirm(message);
     }
