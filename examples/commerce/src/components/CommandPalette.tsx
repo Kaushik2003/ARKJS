@@ -51,18 +51,44 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean, onClose: 
   const sendMessage = async () => {
     if (!input.trim()) return;
 
+    // 1. Get the current application state from the runtime
+    let systemContext = '';
+    try {
+        const globalContext = await runtime.getGlobalContext();
+        if (globalContext) {
+            systemContext = `Current Application State:\n${JSON.stringify(globalContext, null, 2)}`;
+        }
+    } catch (e) {
+        console.warn('Failed to get runtime context:', e);
+    }
+
+    // 2. Construct messages payload
+    // We prepend the context as a system message or append it to the last user message invisibly
     const userMsg: Message = { role: 'user', content: input };
+
+    // Check if we already have a system message, if not add one with context
+    let messagesPayload = [...messages];
+    if (systemContext) {
+        // Find existing system message or create new one
+        const sysIndex = messagesPayload.findIndex(m => m.role === 'system');
+        if (sysIndex >= 0) {
+            messagesPayload[sysIndex] = { role: 'system', content: `You are a helpful commerce assistant.\n${systemContext}` };
+        } else {
+            messagesPayload = [{ role: 'system', content: `You are a helpful commerce assistant.\n${systemContext}` }, ...messagesPayload];
+        }
+    }
+
     const newMsgs = [...messages, userMsg];
     setMessages(newMsgs);
     setInput('');
     setIsThinking(true);
 
     try {
-      console.log('Sending message to /api/chat:', newMsgs);
+      console.log('Sending message to /api/chat:', [...messagesPayload, userMsg]);
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: newMsgs }),
+        body: JSON.stringify({ messages: [...messagesPayload, userMsg] }),
       });
 
       if (!response.ok) {
