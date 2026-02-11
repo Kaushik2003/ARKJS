@@ -6,42 +6,41 @@ import { CenterPanel } from './CenterPanel';
 import { ActivityFeed } from './ActivityFeed';
 import { SmartHomeActions } from './SmartHomeActions';
 import { ActionChat } from './ActionChat';
-import { motion } from 'framer-motion';
 
 export default function Dashboard() {
   const { lights } = useSmartHome();
 
   return (
-    <div className="min-h-screen bg-black text-white selection:bg-purple-500/30 selection:text-purple-200">
-      {/* Background Gradient */}
-      <div className="fixed inset-0 z-[-1] pointer-events-none bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-purple-900/20 via-black to-black opacity-40" />
+    <div className="min-h-screen bg-[#e0e5ec] text-zinc-700 font-sans selection:bg-zinc-300 selection:text-zinc-800">
 
-      {/* Header */}
-      <header className="fixed top-0 left-0 right-0 z-50 h-16 border-b border-white/10 bg-black/50 backdrop-blur-xl flex items-center justify-between px-6 lg:px-8">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-500 to-purple-500 flex items-center justify-center font-bold text-white shadow-lg shadow-purple-500/20">
+      {/* Header Bar */}
+      <header className="fixed top-0 left-0 right-0 z-50 h-20 bg-[#e0e5ec] shadow-[0_4px_12px_rgba(163,177,198,0.2)] flex items-center justify-between px-8 border-b border-white/50">
+        <div className="flex items-center gap-4">
+          <div className="w-10 h-10 rounded-xl bg-[#e0e5ec] shadow-[6px_6px_12px_rgb(163,177,198,0.6),-6px_-6px_12px_rgba(255,255,255,0.5)] flex items-center justify-center font-bold text-zinc-600">
             A
           </div>
-          <h1 className="text-lg font-bold tracking-tight">ArkJS <span className="text-muted-foreground font-normal">Command Center</span></h1>
+          <h1 className="text-xl font-bold tracking-tight text-zinc-600 drop-shadow-[1px_1px_0px_rgba(255,255,255,0.8)]">
+            ArkJS <span className="text-zinc-400 font-normal">HomeOS</span>
+          </h1>
         </div>
 
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-green-500/10 border border-green-500/20 text-green-500 text-xs font-medium animate-pulse">
-            <div className="w-1.5 h-1.5 rounded-full bg-green-500" />
-            SYSTEM ONLINE
+        <div className="flex items-center gap-6">
+          <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#e0e5ec] shadow-[inset_3px_3px_6px_rgb(163,177,198,0.6),inset_-3px_-3px_6px_rgba(255,255,255,0.8)] text-zinc-500 text-[10px] font-bold tracking-widest uppercase">
+            <div className="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_5px_#22c55e]" />
+            System Online
           </div>
         </div>
       </header>
 
-      {/* Main Grid */}
-      <main className="pt-24 pb-12 px-6 lg:px-8 max-w-[1920px] mx-auto h-[calc(100vh-6rem)] grid grid-cols-1 lg:grid-cols-12 gap-6">
+      {/* Main Content */}
+      <main className="pt-28 pb-12 px-6 lg:px-8 max-w-[1920px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 h-full">
 
         {/* Left Column: Lights (3 cols) */}
-        <section className="lg:col-span-3 flex flex-col gap-4 h-full">
-          <h2 className="text-sm font-bold text-muted-foreground uppercase tracking-widest mb-2 sticky top-24 bg-black/80 backdrop-blur z-10 py-2">
-            Lighting Control
+        <section className="lg:col-span-3 flex flex-col gap-6">
+          <h2 className="text-xs font-bold text-zinc-400 uppercase tracking-widest pl-2 mb-2 drop-shadow-[1px_1px_0px_rgba(255,255,255,0.8)]">
+            Lighting Modules
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-4 overflow-y-auto pb-4 pr-2 custom-scrollbar">
+          <div className="flex flex-col gap-6 overflow-y-auto pb-4 custom-scrollbar pr-2">
             {lights.map(light => (
               <LightCard key={light.id} {...light} />
             ))}
@@ -49,12 +48,15 @@ export default function Dashboard() {
         </section>
 
         {/* Center Column: Climate & Security (5 cols) */}
-        <section className="lg:col-span-5 flex flex-col gap-6 h-full">
+        <section className="lg:col-span-5 flex flex-col gap-6">
           <CenterPanel />
         </section>
 
         {/* Right Column: Activity Feed (4 cols) */}
-        <section className="lg:col-span-4 h-full flex flex-col">
+        <section className="lg:col-span-4 flex flex-col gap-6">
+          <h2 className="text-xs font-bold text-zinc-400 uppercase tracking-widest pl-2 mb-2 drop-shadow-[1px_1px_0px_rgba(255,255,255,0.8)]">
+            System Events
+          </h2>
           <ActivityFeed />
         </section>
 
