@@ -18,7 +18,7 @@ class MockLLM {
               id: 'call_' + Math.random().toString(36).substring(7),
               type: 'function',
               function: {
-                name: 'controlLights',
+                name: 'SmartHomeActions_controlLights',
                 arguments: JSON.stringify({ roomId: room, state: true, brightness: 100 })
               }
             }]
@@ -39,7 +39,7 @@ class MockLLM {
               id: 'call_' + Math.random().toString(36).substring(7),
               type: 'function',
               function: {
-                name: 'controlLights',
+                name: 'SmartHomeActions_controlLights',
                 arguments: JSON.stringify({ roomId: room, state: false })
               }
             }]
@@ -61,7 +61,7 @@ class MockLLM {
               id: 'call_' + Math.random().toString(36).substring(7),
               type: 'function',
               function: {
-                name: 'manageThermostat',
+                name: 'SmartHomeActions_manageThermostat',
                 arguments: JSON.stringify({ targetTemp, mode: 'heat' })
               }
             }]
@@ -81,7 +81,7 @@ class MockLLM {
               id: 'call_' + Math.random().toString(36).substring(7),
               type: 'function',
               function: {
-                name: 'secureHome',
+                name: 'SmartHomeActions_secureHome',
                 arguments: JSON.stringify({ lockDoors: true, armSystem: true, closeGarage: true })
               }
             }]
@@ -114,7 +114,7 @@ export async function POST(req: Request) {
       tools: toolsManifest.tools.map(t => ({
         type: 'function',
         function: {
-          name: t.id,
+          name: t.id.replace(/\./g, '_'),
           description: t.description,
           parameters: t.schema
         }

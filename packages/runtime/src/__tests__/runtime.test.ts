@@ -64,6 +64,24 @@ describe('ArkJSRuntime', () => {
       expect(found[0].id).toBe(id);
     });
 
+    it('should look up actions by sanitized name (OpenAI format)', () => {
+      const id = runtime.register({
+        componentId: 'comp-1',
+        componentName: 'SmartHomeActions',
+        name: 'controlLights',
+        schema: z.object({}),
+        metadata: {},
+        execute: vi.fn(),
+      });
+
+      // Canonical name
+      expect(runtime.getActionsByToolName('SmartHomeActions.controlLights')).toHaveLength(1);
+
+      // Sanitized name
+      expect(runtime.getActionsByToolName('SmartHomeActions_controlLights')).toHaveLength(1);
+      expect(runtime.getActionsByToolName('SmartHomeActions_controlLights')[0].id).toBe(id);
+    });
+
     it('should return empty array for unknown tool names', () => {
       expect(runtime.getActionsByToolName('Unknown.tool')).toEqual([]);
     });
