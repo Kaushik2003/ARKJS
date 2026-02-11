@@ -1,7 +1,7 @@
 'use client';
 
 import { useSmartHome } from '@/lib/store';
-import { Thermometer, Lock, ShieldCheck, ShieldAlert, DoorClosed, DoorOpen, Warehouse, Zap } from 'lucide-react';
+import { Thermometer, Lock, ShieldCheck, ShieldAlert, Warehouse } from 'lucide-react';
 import clsx from 'clsx';
 import { motion } from 'framer-motion';
 
@@ -14,60 +14,77 @@ export function CenterPanel() {
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="flex-1 bg-card border border-border rounded-3xl p-6 relative overflow-hidden"
+        className="flex-1 bg-zinc-900/50 border border-white/10 rounded-3xl p-8 relative overflow-hidden backdrop-blur-sm"
       >
-        <div className="absolute inset-0 bg-gradient-to-b from-card to-background z-0" />
-        <div className="relative z-10 flex flex-col items-center justify-center h-full gap-4">
-          <div className="flex items-center gap-2 mb-2">
-            <Thermometer className={thermostat.mode === 'heat' ? 'text-orange-500' : thermostat.mode === 'cool' ? 'text-blue-500' : 'text-gray-400'} />
-            <h2 className="text-xl font-bold tracking-tight">Thermostat</h2>
+        {/* Background glow effects */}
+        <div className={clsx(
+            "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 rounded-full blur-[100px] transition-all duration-1000 opacity-20 pointer-events-none",
+            thermostat.mode === 'heat' ? "bg-orange-500" : thermostat.mode === 'cool' ? "bg-blue-500" : "bg-transparent"
+        )} />
+
+        <div className="relative z-10 flex flex-col items-center justify-between h-full">
+          <div className="flex items-center gap-3 self-start">
+            <div className={clsx(
+                "p-2 rounded-lg transition-colors",
+                thermostat.mode === 'heat' ? "bg-orange-500/10 text-orange-500" :
+                thermostat.mode === 'cool' ? "bg-blue-500/10 text-blue-500" : "bg-zinc-800 text-zinc-400"
+            )}>
+                <Thermometer size={20} />
+            </div>
+            <h2 className="text-sm font-bold uppercase tracking-widest text-zinc-400">Climate Control</h2>
           </div>
 
-          <div className={clsx(
-            "w-48 h-48 rounded-full border-4 flex flex-col items-center justify-center relative transition-colors duration-500",
-            thermostat.mode === 'heat' ? "border-orange-500 shadow-[0_0_40px_-10px_rgba(249,115,22,0.5)]" :
-            thermostat.mode === 'cool' ? "border-blue-500 shadow-[0_0_40px_-10px_rgba(59,130,246,0.5)]" :
-            "border-gray-700"
-          )}>
-            <div className="text-6xl font-black tabular-nums tracking-tighter">
-              {thermostat.temperature}°
-            </div>
-            <div className="text-sm text-muted-foreground mt-1">
-              Target: {thermostat.targetTemp}°
-            </div>
+          <div className="relative group cursor-pointer" onClick={() => setThermostat({ isOn: !thermostat.isOn, mode: thermostat.isOn ? 'off' : 'heat' })}>
+            {/* Main Circle */}
+            <div className={clsx(
+                "w-56 h-56 rounded-full border-8 flex flex-col items-center justify-center relative transition-all duration-500",
+                thermostat.mode === 'heat' ? "border-orange-500 shadow-[0_0_50px_-10px_rgba(249,115,22,0.4)] bg-orange-950/20" :
+                thermostat.mode === 'cool' ? "border-blue-500 shadow-[0_0_50px_-10px_rgba(59,130,246,0.4)] bg-blue-950/20" :
+                "border-zinc-800 bg-zinc-900/50"
+            )}>
+                <div className="text-7xl font-black tabular-nums tracking-tighter text-white">
+                {thermostat.temperature}°
+                </div>
+                <div className="text-sm font-medium text-zinc-400 mt-2 uppercase tracking-wider">
+                Target: <span className="text-white">{thermostat.targetTemp}°</span>
+                </div>
 
-            {/* Status indicator */}
-            {thermostat.isOn && (
-              <div className="absolute top-4 right-8 w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-            )}
+                {/* Status Dot */}
+                <div className={clsx(
+                    "absolute top-8 right-12 w-3 h-3 rounded-full transition-all duration-300",
+                    thermostat.isOn ? "bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.5)]" : "bg-zinc-700"
+                )} />
+            </div>
           </div>
 
-          <div className="flex items-center gap-4 mt-4 w-full justify-center">
+          <div className="flex items-center gap-6 w-full max-w-xs justify-center">
             <button
               onClick={() => setThermostat({ targetTemp: thermostat.targetTemp - 1 })}
-              className="w-12 h-12 rounded-full bg-muted hover:bg-muted/80 flex items-center justify-center text-xl font-bold active:scale-95 transition-transform"
+              className="w-14 h-14 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-white flex items-center justify-center text-2xl font-medium active:scale-95 transition-all"
             >
               -
             </button>
-            <div className="flex gap-2 bg-muted p-1 rounded-full">
+
+            <div className="flex-1 bg-zinc-950 rounded-xl p-1.5 flex gap-1 border border-white/5">
               {['heat', 'off', 'cool'].map((m) => (
                 <button
                   key={m}
                   onClick={() => setThermostat({ mode: m as any, isOn: m !== 'off' })}
                   className={clsx(
-                    "px-4 py-1.5 rounded-full text-xs font-medium transition-all capitalize",
+                    "flex-1 py-2 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all",
                     thermostat.mode === m
-                      ? (m === 'heat' ? "bg-orange-500 text-white" : m === 'cool' ? "bg-blue-500 text-white" : "bg-gray-600 text-white")
-                      : "text-muted-foreground hover:text-foreground"
+                      ? (m === 'heat' ? "bg-orange-500 text-white shadow-lg shadow-orange-500/20" : m === 'cool' ? "bg-blue-500 text-white shadow-lg shadow-blue-500/20" : "bg-zinc-700 text-white")
+                      : "text-zinc-500 hover:text-zinc-300 hover:bg-white/5"
                   )}
                 >
                   {m}
                 </button>
               ))}
             </div>
+
             <button
               onClick={() => setThermostat({ targetTemp: thermostat.targetTemp + 1 })}
-              className="w-12 h-12 rounded-full bg-muted hover:bg-muted/80 flex items-center justify-center text-xl font-bold active:scale-95 transition-transform"
+              className="w-14 h-14 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-white flex items-center justify-center text-2xl font-medium active:scale-95 transition-all"
             >
               +
             </button>
@@ -80,18 +97,23 @@ export function CenterPanel() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
-        className="flex-1 bg-card border border-border rounded-3xl p-6 relative overflow-hidden"
+        className="flex-1 bg-zinc-900/50 border border-white/10 rounded-3xl p-8 relative overflow-hidden backdrop-blur-sm"
       >
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className={security.isSystemArmed ? "text-green-500" : "text-muted-foreground"} />
-            <h2 className="text-xl font-bold">Security</h2>
+        <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center gap-3">
+            <div className={clsx(
+                "p-2 rounded-lg transition-colors",
+                security.isSystemArmed ? "bg-green-500/10 text-green-500" : "bg-red-500/10 text-red-500"
+            )}>
+                <ShieldCheck size={20} />
+            </div>
+            <h2 className="text-sm font-bold uppercase tracking-widest text-zinc-400">Perimeter Security</h2>
           </div>
           <div className={clsx(
-            "px-3 py-1 rounded-full text-xs font-bold border",
-            security.isSystemArmed ? "bg-green-500/10 text-green-500 border-green-500/20" : "bg-red-500/10 text-red-500 border-red-500/20"
+            "px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest border",
+            security.isSystemArmed ? "bg-green-500/10 text-green-500 border-green-500/20 shadow-[0_0_15px_-5px_rgba(34,197,94,0.3)]" : "bg-red-500/10 text-red-500 border-red-500/20"
           )}>
-            {security.isSystemArmed ? "ARMED" : "DISARMED"}
+            {security.isSystemArmed ? "System Armed" : "Disarmed"}
           </div>
         </div>
 
@@ -99,40 +121,56 @@ export function CenterPanel() {
           <button
             onClick={() => setSecurity({ isFrontDoorLocked: !security.isFrontDoorLocked })}
             className={clsx(
-              "p-4 rounded-xl border flex flex-col items-center gap-2 transition-all active:scale-95",
-              security.isFrontDoorLocked ? "bg-green-500/10 border-green-500/20 text-green-500" : "bg-red-500/10 border-red-500/20 text-red-500"
+              "p-6 rounded-2xl border flex flex-col items-center gap-4 transition-all active:scale-95 group",
+              security.isFrontDoorLocked
+                ? "bg-zinc-900/80 border-green-500/30 hover:border-green-500/50"
+                : "bg-red-500/5 border-red-500/30 hover:bg-red-500/10"
             )}
           >
-            {security.isFrontDoorLocked ? <Lock size={28} /> : <Lock size={28} className="opacity-50" />}
-            <span className="text-xs font-bold">{security.isFrontDoorLocked ? "LOCKED" : "UNLOCKED"}</span>
+            <div className={clsx(
+                "p-4 rounded-full transition-all duration-300",
+                security.isFrontDoorLocked ? "bg-green-500/10 text-green-500" : "bg-red-500/10 text-red-500 shadow-lg shadow-red-500/20"
+            )}>
+                {security.isFrontDoorLocked ? <Lock size={32} /> : <Lock size={32} className="opacity-75" />}
+            </div>
+            <span className={clsx("text-xs font-bold uppercase tracking-widest", security.isFrontDoorLocked ? "text-green-500" : "text-red-500")}>
+                {security.isFrontDoorLocked ? "Front Locked" : "Unlocked"}
+            </span>
           </button>
 
           <button
             onClick={() => setSecurity({ isGarageClosed: !security.isGarageClosed })}
             className={clsx(
-              "p-4 rounded-xl border flex flex-col items-center gap-2 transition-all active:scale-95",
-              security.isGarageClosed ? "bg-secondary border-transparent" : "bg-orange-500/10 border-orange-500/20 text-orange-500"
+              "p-6 rounded-2xl border flex flex-col items-center gap-4 transition-all active:scale-95",
+              security.isGarageClosed
+                ? "bg-zinc-900/80 border-white/10 hover:border-white/20"
+                : "bg-orange-500/5 border-orange-500/30 hover:bg-orange-500/10"
             )}
           >
-            <div className="relative">
-                <Warehouse size={28} />
-                {!security.isGarageClosed && <div className="absolute -top-1 -right-1 w-2 h-2 bg-orange-500 rounded-full animate-pulse" />}
+            <div className={clsx(
+                "p-4 rounded-full transition-all duration-300 relative",
+                security.isGarageClosed ? "bg-zinc-800 text-zinc-400" : "bg-orange-500/10 text-orange-500 shadow-lg shadow-orange-500/20"
+            )}>
+                <Warehouse size={32} />
+                {!security.isGarageClosed && <div className="absolute top-2 right-2 w-2.5 h-2.5 bg-orange-500 rounded-full animate-ping" />}
             </div>
-            <span className="text-xs font-bold">{security.isGarageClosed ? "CLOSED" : "OPEN"}</span>
+            <span className={clsx("text-xs font-bold uppercase tracking-widest", security.isGarageClosed ? "text-zinc-400" : "text-orange-500")}>
+                {security.isGarageClosed ? "Garage Closed" : "Garage Open"}
+            </span>
           </button>
         </div>
 
         <button
           onClick={() => setSecurity({ isSystemArmed: !security.isSystemArmed })}
           className={clsx(
-            "w-full mt-4 py-3 rounded-xl font-bold transition-colors active:scale-95 flex items-center justify-center gap-2",
+            "w-full mt-6 py-4 rounded-2xl font-bold transition-all active:scale-[0.98] flex items-center justify-center gap-3 text-sm tracking-wider uppercase shadow-lg",
             security.isSystemArmed
-              ? "bg-red-500/10 text-red-500 hover:bg-red-500/20 border border-red-500/20"
-              : "bg-green-500 text-black hover:bg-green-400"
+              ? "bg-red-500/10 text-red-500 hover:bg-red-500/20 border border-red-500/20 shadow-red-500/5"
+              : "bg-green-500 text-black hover:bg-green-400 shadow-green-500/20"
           )}
         >
-          {security.isSystemArmed ? <ShieldAlert size={18}/> : <ShieldCheck size={18}/>}
-          {security.isSystemArmed ? "DISARM SYSTEM" : "ARM SYSTEM"}
+          {security.isSystemArmed ? <ShieldAlert size={20}/> : <ShieldCheck size={20}/>}
+          {security.isSystemArmed ? "Disarm System" : "Arm System"}
         </button>
       </motion.div>
     </div>
