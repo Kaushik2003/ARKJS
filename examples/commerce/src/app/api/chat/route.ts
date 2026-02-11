@@ -7,8 +7,14 @@ class MockLLM {
     const lastMsg = messages[messages.length - 1].content.toLowerCase();
 
     // Heuristic 1: Find Products
-    if (lastMsg.includes('find') || lastMsg.includes('search') || lastMsg.includes('show me')) {
-      const query = lastMsg.replace('find', '').replace('search', '').replace('show me', '').trim();
+    // Trigger on "find", "search", "show me", "browse", "look for"
+    if (lastMsg.includes('find') || lastMsg.includes('search') || lastMsg.includes('show') || lastMsg.includes('look') || lastMsg.includes('browse')) {
+      const query = lastMsg
+        .replace(/find|search|show me|look for|browse/g, '')
+        .replace(/\bme\b/g, '')
+        .replace(/\bfor\b/g, '')
+        .trim();
+
       return {
         choices: [{
           message: {
@@ -28,15 +34,17 @@ class MockLLM {
     }
 
     // Heuristic 2: Add to Cart
-    if (lastMsg.includes('add') && lastMsg.includes('cart')) {
-      // Very basic extraction
+    // Trigger on "add", "buy", "purchase", "get" (and optionally "cart")
+    if ((lastMsg.includes('add') || lastMsg.includes('buy') || lastMsg.includes('purchase') || lastMsg.includes('get'))) {
+      // Basic extraction
       let product = 'echo-dot';
-      if (lastMsg.includes('shoe')) product = 'running-shoes';
-      if (lastMsg.includes('coffee')) product = 'coffee-maker';
-      if (lastMsg.includes('headset')) product = 'gaming-headset';
-      if (lastMsg.includes('yoga')) product = 'yoga-mat';
-      if (lastMsg.includes('harry')) product = 'harry-potter-book';
+      if (lastMsg.includes('shoe') || lastMsg.includes('sneaker')) product = 'running-shoes';
+      if (lastMsg.includes('coffee') || lastMsg.includes('maker') || lastMsg.includes('keurig')) product = 'coffee-maker';
+      if (lastMsg.includes('headset') || lastMsg.includes('headphones')) product = 'gaming-headset';
+      if (lastMsg.includes('yoga') || lastMsg.includes('mat')) product = 'yoga-mat';
+      if (lastMsg.includes('harry') || lastMsg.includes('book') || lastMsg.includes('potter')) product = 'harry-potter-book';
 
+      // Look for numbers like "2" or "two" (simplified)
       const quantityMatch = lastMsg.match(/(\d+)/);
       const quantity = quantityMatch ? parseInt(quantityMatch[1]) : 1;
 
@@ -59,10 +67,13 @@ class MockLLM {
     }
 
     // Heuristic 3: Remove from Cart
-    if (lastMsg.includes('remove') || lastMsg.includes('delete')) {
+    if (lastMsg.includes('remove') || lastMsg.includes('delete') || lastMsg.includes('drop')) {
       let product = 'echo-dot';
       if (lastMsg.includes('shoe')) product = 'running-shoes';
       if (lastMsg.includes('coffee')) product = 'coffee-maker';
+      if (lastMsg.includes('headset')) product = 'gaming-headset';
+      if (lastMsg.includes('yoga')) product = 'yoga-mat';
+      if (lastMsg.includes('harry')) product = 'harry-potter-book';
 
       return {
         choices: [{
@@ -83,7 +94,7 @@ class MockLLM {
     }
 
     // Heuristic 4: Apply Coupon
-    if (lastMsg.includes('coupon') || lastMsg.includes('discount')) {
+    if (lastMsg.includes('coupon') || lastMsg.includes('discount') || lastMsg.includes('promo') || lastMsg.includes('code')) {
       return {
         choices: [{
           message: {
@@ -102,11 +113,12 @@ class MockLLM {
       };
     }
 
+    // No match
     return {
       choices: [{
         message: {
           role: 'assistant',
-          content: "I'm in **Mock Mode**. Try saying:\n- \"Find running shoes\"\n- \"Add 2 coffee makers to cart\"\n- \"Apply a discount coupon\""
+          content: "I'm in **Mock Mode**. Try simpler commands like:\n- \"Find running shoes\"\n- \"Buy 2 coffee makers\"\n- \"Do you have a discount code?\""
         }
       }]
     };
@@ -116,6 +128,8 @@ class MockLLM {
 export async function POST(req: Request) {
   try {
     const { messages } = await req.json();
+    console.log('[API] Chat request received:', messages.length, 'messages');
+
     const apiKey = process.env.OPENAI_API_KEY;
 
     // Switch between Real and Mock provider
@@ -136,7 +150,7 @@ export async function POST(req: Request) {
     return Response.json(response);
 
   } catch (error: any) {
-    console.error('Chat Error:', error);
+    console.error('[API] Chat Error:', error);
     return Response.json({
         choices: [{
             message: {
