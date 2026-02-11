@@ -56,8 +56,8 @@ export interface ActionContext {
  * Configuration object passed to `useAction`.
  */
 export interface ActionConfig<TInput, TOutput> {
-  /** Zod schema for validating the input arguments. */
-  schema: z.ZodType<TInput>;
+  /** Zod schema for validating the input arguments. Can be a Zod schema or a plain object of Zod schemas. */
+  schema: z.ZodType<TInput> | Record<string, z.ZodType<any>>;
   /** The function that executes the logic. */
   execute: (input: TInput, ctx: ActionContext) => Promise<TOutput>;
 
@@ -91,3 +91,15 @@ export interface RegisteredAction {
   /** The executable function bound to the component's closure. */
   execute: (input: any, ctx: ActionContext) => Promise<any>;
 }
+
+export interface ActionState<TOutput> {
+  data: TOutput | null;
+  error: Error | null;
+  isPending: boolean;
+  isError: boolean;
+  isSuccess: boolean;
+}
+
+export type HybridAction<TInput, TOutput> =
+  ((input: TInput) => Promise<TOutput>) &
+  ActionState<TOutput>;
