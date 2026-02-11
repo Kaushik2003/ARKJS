@@ -66,7 +66,7 @@ export function useAction<TInput, TOutput>(
   });
 
   useEffect(() => {
-    const schema = ('parse' in config.schema) ? config.schema : z.object(config.schema as any);
+    const schema: z.ZodType<any> = ('parse' in config.schema) ? (config.schema as any) : z.object(config.schema as any);
 
     actionIdRef.current = runtime.register({
       componentId,
@@ -81,7 +81,8 @@ export function useAction<TInput, TOutput>(
         examplePrompts: config.examplePrompts,
         requiresConfirmation: config.requiresConfirmation,
         authPolicy: config.authPolicy,
-        sideEffects: config.sideEffects
+        sideEffects: config.sideEffects,
+        scopes: config.scopes
       }
     });
 
@@ -96,7 +97,7 @@ export function useAction<TInput, TOutput>(
     setState(prev => ({ ...prev, isPending: true, error: null, isError: false, isSuccess: false }));
 
     try {
-        const schema = ('parse' in config.schema) ? config.schema : z.object(config.schema as any);
+        const schema: z.ZodType<any> = ('parse' in config.schema) ? (config.schema as any) : z.object(config.schema as any);
         const validated = schema.parse(input);
 
         const ctx: ActionContext = {

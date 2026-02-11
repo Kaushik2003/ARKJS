@@ -1,0 +1,101 @@
+{
+  "tools": [
+    {
+      "id": "SmartHomeActions.controlLights",
+      "name": "controlLights",
+      "component": "SmartHomeActions",
+      "description": "",
+      "scopes": [
+        "lighting",
+        "automation"
+      ],
+      "prompts": [],
+      "filePath": "src/components/SmartHomeActions.tsx",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "string",
+            "enum": [
+              "living_room",
+              "kitchen",
+              "bedroom",
+              "office"
+            ],
+            "description": "The ID of the room"
+          },
+          "state": {
+            "type": "boolean",
+            "description": "True to turn on, False to turn off"
+          },
+          "brightness": {
+            "type": "number",
+            "description": "Brightness level 0-100"
+          }
+        },
+        "required": [
+          "roomId"
+        ]
+      }
+    },
+    {
+      "id": "SmartHomeActions.manageThermostat",
+      "name": "manageThermostat",
+      "component": "SmartHomeActions",
+      "description": "",
+      "scopes": [
+        "climate"
+      ],
+      "prompts": [],
+      "filePath": "src/components/SmartHomeActions.tsx",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "targetTemp": {
+            "type": "number",
+            "description": "Target temperature in Fahrenheit"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "heat",
+              "cool",
+              "off"
+            ],
+            "description": "HVAC mode"
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "id": "SmartHomeActions.secureHome",
+      "name": "secureHome",
+      "component": "SmartHomeActions",
+      "description": "",
+      "scopes": [
+        "security"
+      ],
+      "prompts": [],
+      "filePath": "src/components/SmartHomeActions.tsx",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "lockDoors": {
+            "type": "boolean",
+            "description": "Lock or unlock front door"
+          },
+          "closeGarage": {
+            "type": "boolean",
+            "description": "Close or open garage"
+          },
+          "armSystem": {
+            "type": "boolean",
+            "description": "Arm or disarm security system"
+          }
+        },
+        "required": []
+      }
+    }
+  ]
+}

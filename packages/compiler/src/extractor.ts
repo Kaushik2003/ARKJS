@@ -79,6 +79,7 @@ export class Extractor {
 
         let actionName = 'anonymous';
         let description = '';
+        let scopes: string[] = [];
         let prompts: string[] = [];
         let jsonSchema: any = { type: 'object', properties: {} };
 
@@ -184,6 +185,18 @@ export class Extractor {
                    actionName = nameInit.getLiteralText();
                }
            }
+
+           // Extract scopes
+           const scopesProp = configObject.getProperty('scopes');
+           if (scopesProp && Node.isPropertyAssignment(scopesProp)) {
+               const initializer = scopesProp.getInitializer();
+               if (initializer && Node.isArrayLiteralExpression(initializer)) {
+                   scopes = initializer.getElements().map(el => {
+                       if (Node.isStringLiteral(el)) return el.getLiteralText();
+                       return null;
+                   }).filter(Boolean) as string[];
+               }
+           }
         }
 
         actions.push({
@@ -191,6 +204,7 @@ export class Extractor {
           name: actionName,
           component: sourceFile.getBaseNameWithoutExtension(),
           description: description.trim(),
+          scopes,
           prompts,
           filePath: path.relative(rootDir, filePath),
           schema: jsonSchema
