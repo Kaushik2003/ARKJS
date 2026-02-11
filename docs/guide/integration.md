@@ -32,7 +32,7 @@ const nextConfig = {
 export default arkjsNext(nextConfig);
 ```
 
-This plugin will scan your source code for `useAction` calls and generate a `.arkjs/tools.json` file.
+This plugin will scan your source code for `useAction` calls and generate a `.arkjs/tools.json` file. It supports incremental builds, so hot-reload (HMR) remains fast during development.
 
 ## 3. Runtime Provider
 
@@ -56,52 +56,68 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
 ## 4. Basic Usage with `useAction`
 
-The `useAction` hook is the primary way to expose component functionality to AI agents. It returns a trigger function and a state object.
+The `useAction` hook exposes component functionality to AI agents.
 
-### Example: A Counter Component
+### Streamlined API (Recommended)
+
+You can pass a named function and an options object. The schema can be a simple object literal (inferred as `z.object`).
 
 ```tsx
-import { useState } from 'react';
 import { useAction } from '@arkjs/core';
 import { z } from 'zod';
 
 export function SmartCounter() {
-  const [count, setCount] = useState(0);
-
-  // Define the action
-  const [increment, state] = useAction({
-    name: 'incrementCounter',
-    description: 'Increments the counter by a specific amount',
-    schema: z.object({
-      amount: z.number().describe('The amount to add')
-    }),
-    execute: async ({ amount }, ctx) => {
-      setCount(c => c + amount);
-      ctx.showToast(`Added ${amount}!`, 'success');
-      return { newCount: count + amount };
-    }
-  }, 'SmartCounter');
+  // 'increment' action name is inferred from function name
+  const increment = useAction(async function increment({ amount }) {
+      console.log('Adding', amount);
+      return { newCount: amount };
+  }, {
+      description: 'Increments the counter',
+      schema: { // Simple object syntax
+          amount: z.number().describe('Amount to add')
+      }
+  });
 
   return (
-    <div className="p-4 border rounded">
-      <h2>Count: {count}</h2>
-<<<<<<< HEAD
-      <button
-=======
-      <button
->>>>>>> origin/main
-        onClick={() => increment({ amount: 1 })}
-        disabled={state.isPending}
-      >
-        {state.isPending ? 'Updating...' : 'Add 1'}
-      </button>
-      {state.error && <p className="text-red-500">{state.error.message}</p>}
-    </div>
+    <button onClick={() => increment({ amount: 1 })} disabled={increment.isPending}>
+      {increment.isPending ? 'Updating...' : 'Add 1'}
+    </button>
   );
 }
 ```
 
-## 5. Connecting to an LLM
+The returned `increment` object is a `HybridAction`:
+- It is a callable function: `increment({ amount: 5 })`
+- It contains state properties: `increment.isPending`, `increment.data`, `increment.error`
+
+### Classic API
+
+You can also use the tuple-based destructuring syntax, which is similar to `useMutation` in React Query.
+
+```tsx
+const [increment, state] = useAction({
+  name: 'increment',
+  schema: z.object({ amount: z.number() }),
+  execute: async ({ amount }) => { ... }
+});
+```
+
+## 5. Sharing State with `useArkState`
+
+To let the AI "see" your component's local state (e.g., the current counter value), use `useArkState`.
+
+```tsx
+import { useArkState } from '@arkjs/core';
+
+export function SmartCounter() {
+  // Automatically syncs 'count' to the ArkJS Runtime
+  const [count, setCount] = useArkState(0, 'SmartCounter');
+
+  // Now, when the AI decides to call a tool, it receives the current state of 'SmartCounter'.
+}
+```
+
+## 6. Connecting to an LLM
 
 To make these actions accessible to an AI, you need an API route that handles the chat completion request.
 
@@ -116,18 +132,14 @@ export async function POST(req: Request) {
 
   // Initialize the LLM provider
   const llm = new OpenAIProvider(process.env.OPENAI_API_KEY!);
-<<<<<<< HEAD
 
-=======
-
->>>>>>> origin/main
   // Call the LLM with the available tools
   const response = await llm.chat({
     messages,
     tools: toolsManifest.tools.map(t => ({
       type: 'function',
       function: {
-        name: t.id, // Use the unique ID (e.g. SmartCounter.incrementCounter)
+        name: t.id, // Use the unique ID (e.g. SmartCounter.increment)
         description: t.description,
         parameters: t.schema
       }
