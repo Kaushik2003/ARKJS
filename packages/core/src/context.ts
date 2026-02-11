@@ -60,6 +60,9 @@ export interface RuntimeInterface {
   // UI Integration
   showToast: (msg: string, type: 'success' | 'error' | 'info') => void;
   requestConfirmation: (msg: string) => Promise<boolean>;
+
+  // Event System
+  subscribe: (listener: (event: any) => void) => () => void;
 }
 
 export const ArkRuntimeContext = createContext<RuntimeInterface | null>(null);

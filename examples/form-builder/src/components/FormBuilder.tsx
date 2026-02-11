@@ -13,7 +13,7 @@ export function FormBuilder() {
    * @action addFields
    * @description Add one or multiple fields to the form
    */
-  const [addFields, addFieldsState] = useAction({
+  const addFields = useAction({
     name: 'addFields',
     schema: z.object({
       fields: z.array(z.object({
@@ -42,7 +42,7 @@ export function FormBuilder() {
    * @action updateFieldProperty
    * @description Update a specific property of an existing field by finding it via label
    */
-  const [updateFieldProperty, updateFieldState] = useAction({
+  const updateFieldProperty = useAction({
     name: 'updateFieldProperty',
     schema: z.object({
       targetLabel: z.string().describe('The label of the field to update (fuzzy match)'),
@@ -89,7 +89,7 @@ export function FormBuilder() {
    * @action removeField
    * @description Remove a field from the form by its label
    */
-  const [removeField, removeFieldState] = useAction({
+  const removeField = useAction({
     name: 'removeField',
     schema: z.object({
       targetLabel: z.string().describe('The label of the field to remove')

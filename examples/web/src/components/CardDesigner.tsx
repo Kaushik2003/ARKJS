@@ -19,7 +19,7 @@ export function CardDesigner() {
    * @action updateContent
    * @description Update the text content of the card
    */
-  const [updateContent, contentState] = useAction({
+  const updateContent = useAction({
     name: 'updateContent',
     schema: z.object({
       title: z.string().describe('The main headline of the card'),
@@ -35,7 +35,7 @@ export function CardDesigner() {
    * @action updateStyle
    * @description Update the visual style/colors of the card
    */
-  const [updateStyle, styleState] = useAction({
+  const updateStyle = useAction({
     name: 'updateStyle',
     schema: z.object({
       backgroundColor: z.string().describe('Hex color code for background'),
@@ -84,7 +84,7 @@ export function CardDesigner() {
 
       {/* Debug/Status Indicators */}
       <div className="text-sm text-gray-500 font-mono">
-        {(contentState.isPending || styleState.isPending) && (
+        {(updateContent.isPending || updateStyle.isPending) && (
           <span className="text-blue-400 animate-pulse">Updating card...</span>
         )}
       </div>
