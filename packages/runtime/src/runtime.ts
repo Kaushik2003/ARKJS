@@ -123,8 +123,11 @@ export class ArkJSRuntime implements RuntimeInterface {
     return this.componentState.get(componentId);
   }
 
-  setComponentState(componentId: string, state: any): void {
+  setComponentState(componentId: string, state: any, componentName?: string): void {
     this.componentState.set(componentId, state);
+    if (componentName) {
+      this.componentNameIndex.set(componentId, componentName);
+    }
     this.emit('state-change', { componentId, state });
   }
 

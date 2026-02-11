@@ -42,7 +42,7 @@ export interface RuntimeInterface {
 
   // Component State Management
   getComponentState(componentId: string): any;
-  setComponentState(componentId: string, state: any): void;
+  setComponentState(componentId: string, state: any, componentName?: string): void;
 
   // Global context properties
   sessionId: string;

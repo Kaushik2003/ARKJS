@@ -1,51 +1,63 @@
-import { useEffect, useCallback, useId, useRef, useState } from 'react';
+import { useEffect, useCallback, useId, useRef, useState, useMemo } from 'react';
 import { z } from 'zod';
 import { useArkRuntime } from './context';
-import { ActionConfig, ActionContext, ActionMetadata } from './types';
+import { ActionConfig, ActionContext, ActionMetadata, ActionState, HybridAction } from './types';
 
-/**
- * State object representing the current status of an action execution.
- */
-export interface UseActionResult<TOutput> {
-  data: TOutput | null;
-  error: Error | null;
-  isPending: boolean;
-  isError: boolean;
-  isSuccess: boolean;
-}
+export type UseActionResult<TOutput> = ActionState<TOutput>;
 
 /**
  * Hook to register and manage a UI action that can be exposed to AI agents.
  *
- * @param config - Configuration for the action, including schema and execution logic.
- * @param componentName - Optional override for the component name (used for tool ID generation).
- *                        If not provided, the runtime generates a unique ID, but providing it
- *                        helps align with the compiler-extracted manifest.
+ * New Streamlined API:
+ * @param execute - The function to execute.
+ * @param options - Configuration options (schema, description, etc).
  *
- * @returns A tuple containing:
- *          1. The trigger function to execute the action manually.
- *          2. The current state of the action (loading, error, data).
- *
- * @example
- * ```tsx
- * const [updateTitle, state] = useAction({
- *   name: 'updateTitle',
- *   schema: z.object({ title: z.string() }),
- *   execute: async ({ title }) => { ... }
- * }, 'MyComponent');
- * ```
+ * Classic API:
+ * @param config - Configuration object including execute function.
+ * @param componentName - Optional component name.
  */
+export function useAction<TInput, TOutput>(
+  execute: (input: TInput, ctx: ActionContext) => Promise<TOutput>,
+  options: Omit<ActionConfig<TInput, TOutput>, 'execute'> & { componentName?: string }
+): HybridAction<TInput, TOutput>;
+
 export function useAction<TInput, TOutput>(
   config: ActionConfig<TInput, TOutput>,
   componentName?: string
-): [(input: TInput) => Promise<TOutput>, UseActionResult<TOutput>] {
+): HybridAction<TInput, TOutput>;
+
+export function useAction<TInput, TOutput>(
+  arg1: ActionConfig<TInput, TOutput> | ((input: TInput, ctx: ActionContext) => Promise<TOutput>),
+  arg2?: string | (Omit<ActionConfig<TInput, TOutput>, 'execute'> & { componentName?: string })
+): HybridAction<TInput, TOutput> {
+
+  let config: ActionConfig<TInput, TOutput>;
+  let componentName: string | undefined;
+
+  if (typeof arg1 === 'function') {
+      const options = (arg2 as any) || {};
+      componentName = options.componentName;
+      config = {
+          execute: arg1,
+          ...options
+      };
+      // Auto-infer name from function
+      if (!config.name && arg1.name && arg1.name !== 'execute' && arg1.name !== 'action') {
+          config.name = arg1.name;
+      }
+  } else {
+      config = arg1;
+      componentName = arg2 as string;
+  }
+
   const runtime = useArkRuntime();
   const componentId = useId();
   const actionIdRef = useRef<string | null>(null);
+
   const executeRef = useRef(config.execute);
   executeRef.current = config.execute;
 
-  const [state, setState] = useState<UseActionResult<TOutput>>({
+  const [state, setState] = useState<ActionState<TOutput>>({
     data: null,
     error: null,
     isPending: false,
@@ -53,14 +65,14 @@ export function useAction<TInput, TOutput>(
     isSuccess: false
   });
 
-  // Register the action with the runtime when the component mounts.
-  // This allows the runtime (and the AI) to know this tool is currently available on screen.
   useEffect(() => {
+    const schema = ('parse' in config.schema) ? config.schema : z.object(config.schema as any);
+
     actionIdRef.current = runtime.register({
       componentId,
       componentName,
       name: config.name,
-      schema: config.schema,
+      schema,
       execute: async (input: any, ctx: ActionContext) => {
           return executeRef.current(input, ctx);
       },
@@ -78,30 +90,27 @@ export function useAction<TInput, TOutput>(
         runtime.unregister(actionIdRef.current);
       }
     };
-  }, [componentId, runtime, config.name, componentName]);
+  }, [componentId, runtime, config.name, componentName]); // Note: config.schema is not in deps, assumed stable-ish or handled by ref
 
-  // The callable function wrapper.
-  // This handles validation, state updates, and context injection.
   const trigger = useCallback(async (input: TInput) => {
     setState(prev => ({ ...prev, isPending: true, error: null, isError: false, isSuccess: false }));
 
     try {
-        // Validate input against Zod schema at runtime
-        const validated = config.schema.parse(input);
+        const schema = ('parse' in config.schema) ? config.schema : z.object(config.schema as any);
+        const validated = schema.parse(input);
 
-        // Inject runtime capabilities (state access, toasts, confirmation) into the action context
         const ctx: ActionContext = {
           sessionId: runtime.sessionId,
           componentId,
           userId: runtime.userId,
           getState: () => runtime.getComponentState(componentId),
-          setState: (updater) => runtime.setComponentState(componentId, updater),
+          setState: (updater) => runtime.setComponentState(componentId, updater, componentName),
           showToast: (msg, type) => runtime.showToast(msg, type),
           requestConfirmation: (msg) => runtime.requestConfirmation(msg),
           logger: runtime.logger
         };
 
-        const result = await config.execute(validated, ctx);
+        const result = await executeRef.current(validated, ctx);
 
         setState({
             data: result,
@@ -122,7 +131,20 @@ export function useAction<TInput, TOutput>(
         });
         throw error;
     }
-  }, [config, componentId, runtime]);
+  }, [componentId, runtime, config.schema, componentName]);
 
-  return [trigger, state];
+  const hybrid = useMemo(() => {
+      const fn = ((input: TInput) => trigger(input)) as any;
+      Object.assign(fn, state);
+
+      // Support array destructuring: const [trigger, state] = useAction(...)
+      fn[Symbol.iterator] = function* () {
+          yield trigger;
+          yield state;
+      };
+
+      return fn as HybridAction<TInput, TOutput>;
+  }, [trigger, state]);
+
+  return hybrid;
 }
