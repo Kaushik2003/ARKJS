@@ -63,6 +63,15 @@ export class ArkJSRuntime implements RuntimeInterface {
         this.actionIndex.set(key, new Set());
       }
       this.actionIndex.get(key)!.add(id);
+
+      // Also index by sanitized name (OpenAI compatible: "CardDesigner_updateContent")
+      const sanitizedKey = key.replace(/\./g, '_');
+      if (sanitizedKey !== key) {
+        if (!this.actionIndex.has(sanitizedKey)) {
+          this.actionIndex.set(sanitizedKey, new Set());
+        }
+        this.actionIndex.get(sanitizedKey)!.add(id);
+      }
     }
 
     // Index by scopes
@@ -94,6 +103,17 @@ export class ArkJSRuntime implements RuntimeInterface {
            set.delete(actionId);
            if (set.size === 0) {
              this.actionIndex.delete(key);
+           }
+         }
+
+         const sanitizedKey = key.replace(/\./g, '_');
+         if (sanitizedKey !== key) {
+           const set = this.actionIndex.get(sanitizedKey);
+           if (set) {
+             set.delete(actionId);
+             if (set.size === 0) {
+               this.actionIndex.delete(sanitizedKey);
+             }
            }
          }
       }

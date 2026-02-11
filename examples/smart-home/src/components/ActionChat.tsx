@@ -72,7 +72,7 @@ export function ActionChat() {
 
           for (const toolCall of toolCalls) {
               const { name, arguments: args } = toolCall.function;
-              const actionId = name; // e.g. controlLights
+              const toolName = name; // e.g. SmartHomeActions_controlLights
 
               try {
                   const inputArgs = JSON.parse(args);
@@ -80,21 +80,28 @@ export function ActionChat() {
                   // Show thinking UI with specific action
                   setMessages(prev => [...prev, {
                       role: 'assistant',
-                      content: `🛠️ executing ${actionId}...`
+                      content: `🛠️ executing ${toolName}...`
                   }]);
+
+                  // Resolve action ID from tool name
+                  const actions = runtime.getActionsByToolName(toolName);
+                  if (!actions || actions.length === 0) {
+                      throw new Error(`Action not found: ${toolName}`);
+                  }
+                  const actionId = actions[0].id;
 
                   const result = await runtime.executeAction(actionId, inputArgs);
 
                   toolOutputs.push({
                       tool_call_id: toolCall.id,
                       role: 'tool',
-                      name: actionId,
+                      name: toolName,
                       content: JSON.stringify(result)
                   });
 
                   setMessages(prev => [...prev, {
                       role: 'assistant',
-                      content: `✅ ${actionId} successful`
+                      content: `✅ ${toolName} successful`
                   }]);
               } catch (e: any) {
                   // Catch Zod errors or runtime errors
@@ -103,13 +110,13 @@ export function ActionChat() {
                   toolOutputs.push({
                       tool_call_id: toolCall.id,
                       role: 'tool',
-                      name: actionId,
+                      name: toolName,
                       content: JSON.stringify({ error: e.message, status: 'failed' })
                   });
 
                   setMessages(prev => [...prev, {
                       role: 'assistant',
-                      content: `❌ ${actionId} failed: ${e.message}. Retrying...`
+                      content: `❌ ${toolName} failed: ${e.message}. Retrying...`
                   }]);
               }
           }
