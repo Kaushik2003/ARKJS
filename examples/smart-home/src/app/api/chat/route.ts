@@ -125,6 +125,15 @@ export async function POST(req: Request) {
 
   } catch (error: any) {
     console.error('Chat Error:', error);
-    return Response.json({ error: error.message }, { status: 500 });
+    // Return a structured error response that the frontend can handle safely
+    return Response.json({
+        choices: [{
+            message: {
+                role: 'assistant',
+                content: `Error: ${error.message || 'An unexpected error occurred.'}`
+            }
+        }],
+        error: error.message
+    }, { status: 500 });
   }
 }
