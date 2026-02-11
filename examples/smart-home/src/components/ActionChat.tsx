@@ -1,10 +1,9 @@
 'use client';
 
 import { useArkRuntime } from '@arkjs/core';
-import { useSmartHome } from '@/lib/store';
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Send, Bot, X, Maximize2, Minimize2, ChevronRight, Loader2 } from 'lucide-react';
+import { Send, Bot, X, Maximize2, Minimize2, Loader2, Sparkles } from 'lucide-react';
 import clsx from 'clsx';
 
 interface Message {
@@ -15,7 +14,7 @@ interface Message {
 export function ActionChat() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
-    { role: 'assistant', content: "Hello! I'm your ArkJS Assistant. You can control lights, climate, and security here." }
+    { role: 'assistant', content: "ArkJS Assistant Online. How can I help you manage your home today?" }
   ]);
   const [input, setInput] = useState('');
   const [isThinking, setIsThinking] = useState(false);
@@ -62,10 +61,6 @@ export function ActionChat() {
 
       const data = await response.json();
 
-      // Self-Healing Loop:
-      // If the LLM returns tool calls, we execute them.
-      // If execution fails, we feed the error back to the LLM automatically.
-
       if (data.choices[0].message.tool_calls) {
           const toolCalls = data.choices[0].message.tool_calls;
           const toolOutputs = [];
@@ -77,10 +72,9 @@ export function ActionChat() {
               try {
                   const inputArgs = JSON.parse(args);
 
-                  // Show thinking UI with specific action
                   setMessages(prev => [...prev, {
                       role: 'assistant',
-                      content: `🛠️ executing ${toolName}...`
+                      content: `Processing command: ${toolName.replace('SmartHomeActions_', '').replace(/_/g, ' ')}...`
                   }]);
 
                   // Resolve action ID from tool name
@@ -101,37 +95,23 @@ export function ActionChat() {
 
                   setMessages(prev => [...prev, {
                       role: 'assistant',
-                      content: `✅ ${toolName} successful`
+                      content: `Action confirmed.`
                   }]);
               } catch (e: any) {
-                  // Catch Zod errors or runtime errors
                   console.error(`Tool Execution Failed: ${e.message}`);
-
-                  toolOutputs.push({
-                      tool_call_id: toolCall.id,
-                      role: 'tool',
-                      name: toolName,
-                      content: JSON.stringify({ error: e.message, status: 'failed' })
-                  });
-
                   setMessages(prev => [...prev, {
                       role: 'assistant',
-                      content: `❌ ${toolName} failed: ${e.message}. Retrying...`
+                      content: `Error: ${e.message}`
                   }]);
               }
           }
-
-          // In a full implementation, we would send `toolOutputs` back to the LLM here
-          // to get the final "assistant" response confirming the action.
-          // For this demo, we just stop here or could make a recursive call.
-
       } else {
           setMessages(prev => [...prev, { role: 'assistant', content: data.choices[0].message.content }]);
       }
 
     } catch (error) {
       console.error(error);
-      setMessages(prev => [...prev, { role: 'assistant', content: "Sorry, I encountered an error." }]);
+      setMessages(prev => [...prev, { role: 'assistant', content: "Communication Error." }]);
     } finally {
       setIsThinking(false);
     }
@@ -140,76 +120,100 @@ export function ActionChat() {
   return (
     <>
       <motion.button
-        whileHover={{ scale: 1.1 }}
-        whileTap={{ scale: 0.9 }}
+        whileHover={{ scale: 1.05 }}
+        whileTap={{ scale: 0.95 }}
         onClick={() => setIsOpen(!isOpen)}
-        className="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-gradient-to-tr from-purple-600 to-blue-600 text-white shadow-lg shadow-purple-500/30 flex items-center justify-center"
+        className={clsx(
+          "fixed bottom-8 right-8 z-50 w-16 h-16 rounded-full flex items-center justify-center transition-all duration-300",
+          "bg-[#e0e5ec] text-zinc-600 shadow-[6px_6px_12px_rgb(163,177,198,0.6),-6px_-6px_12px_rgba(255,255,255,0.5)] border border-white/40",
+          isOpen ? "shadow-[inset_4px_4px_8px_rgb(163,177,198,0.6),inset_-4px_-4px_8px_rgba(255,255,255,0.8)] text-blue-500" : "hover:text-blue-500"
+        )}
       >
-        {isOpen ? <X /> : <Bot />}
+        {isOpen ? <X size={24} /> : <Bot size={28} strokeWidth={1.5} />}
       </motion.button>
 
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={{ opacity: 0, y: 20, scale: 0.95 }}
+            initial={{ opacity: 0, y: 40, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            className="fixed bottom-24 right-6 z-50 w-96 h-[500px] bg-zinc-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+            exit={{ opacity: 0, y: 40, scale: 0.9 }}
+            className="fixed bottom-28 right-8 z-50 w-96 h-[600px] flex flex-col overflow-hidden"
           >
-            <div className="p-4 border-b border-white/10 bg-white/5 flex justify-between items-center">
-              <div className="flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                <span className="font-bold text-sm text-white">ArkJS Assistant</span>
-              </div>
-              <button onClick={() => setIsOpen(false)} className="text-zinc-400 hover:text-white">
-                <Minimize2 size={16} />
-              </button>
-            </div>
+            {/* Device Casing */}
+            <div className="absolute inset-0 bg-[#e0e5ec] rounded-[2rem] shadow-[12px_12px_24px_rgb(163,177,198,0.6),-12px_-12px_24px_rgba(255,255,255,0.5)] border border-white/40 z-0 pointer-events-none" />
 
-            <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4">
-              {messages.map((msg, i) => (
-                <div key={i} className={clsx(
-                  "flex flex-col max-w-[85%] gap-1",
-                  msg.role === 'user' ? "ml-auto items-end" : "mr-auto items-start"
-                )}>
-                  <div className={clsx(
-                    "p-3 rounded-2xl text-sm leading-relaxed shadow-sm",
-                    msg.role === 'user'
-                      ? "bg-purple-600 text-white rounded-br-none"
-                      : "bg-white/10 text-gray-200 rounded-bl-none border border-white/5"
-                  )}>
-                    {msg.content}
-                  </div>
+            {/* Screen Bezel (Inset) */}
+            <div className="absolute inset-4 bg-[#ced6e0] rounded-[1.5rem] shadow-[inset_4px_4px_8px_rgb(163,177,198,0.6),inset_-4px_-4px_8px_rgba(255,255,255,0.8)] z-0 pointer-events-none" />
+
+            {/* Screen Glass */}
+            <div className="absolute inset-[1.25rem] bg-zinc-900 rounded-2xl overflow-hidden flex flex-col z-10 shadow-[inset_0_0_20px_rgba(0,0,0,0.5)]">
+
+                {/* Header */}
+                <div className="h-12 bg-zinc-800/80 backdrop-blur-md border-b border-white/5 flex items-center justify-between px-4">
+                    <div className="flex items-center gap-2">
+                        <div className="w-2 h-2 rounded-full bg-blue-500 animate-pulse shadow-[0_0_8px_#3b82f6]" />
+                        <span className="text-xs font-mono font-bold text-blue-400 tracking-wider">AI ASSISTANT</span>
+                    </div>
+                    <div className="flex gap-1">
+                        <div className="w-1 h-1 rounded-full bg-zinc-600" />
+                        <div className="w-1 h-1 rounded-full bg-zinc-600" />
+                        <div className="w-1 h-1 rounded-full bg-zinc-600" />
+                    </div>
                 </div>
-              ))}
 
-              {isThinking && (
-                <div className="mr-auto flex items-center gap-2 text-zinc-400 text-xs p-2">
-                  <Loader2 className="animate-spin text-purple-500" size={14} />
-                  <span className="animate-pulse">Thinking...</span>
+                {/* Messages Area */}
+                <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-hide">
+                    {messages.map((msg, i) => (
+                        <div key={i} className={clsx(
+                            "flex flex-col max-w-[90%] gap-1",
+                            msg.role === 'user' ? "ml-auto items-end" : "mr-auto items-start"
+                        )}>
+                            <div className={clsx(
+                                "p-3 text-xs leading-relaxed font-mono shadow-lg backdrop-blur-sm border",
+                                msg.role === 'user'
+                                    ? "bg-blue-500/20 text-blue-200 border-blue-500/30 rounded-t-xl rounded-bl-xl"
+                                    : "bg-zinc-800/80 text-zinc-300 border-white/10 rounded-t-xl rounded-br-xl"
+                            )}>
+                                {msg.content}
+                            </div>
+                        </div>
+                    ))}
+
+                    {isThinking && (
+                        <div className="mr-auto flex items-center gap-2 text-zinc-500 text-[10px] font-mono p-2 uppercase tracking-widest animate-pulse">
+                            <Loader2 className="animate-spin" size={12} />
+                            Processing...
+                        </div>
+                    )}
                 </div>
-              )}
+
+                {/* Input Area */}
+                <div className="p-3 bg-zinc-800/50 border-t border-white/5 backdrop-blur-md">
+                    <div className="relative">
+                        <input
+                            type="text"
+                            value={input}
+                            onChange={(e) => setInput(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
+                            placeholder="Type command..."
+                            className="w-full bg-black/40 border border-white/10 rounded-xl py-3 pl-4 pr-10 text-xs text-white font-mono focus:outline-none focus:border-blue-500/50 placeholder:text-zinc-600 shadow-[inset_2px_2px_4px_rgba(0,0,0,0.5)]"
+                        />
+                        <button
+                            onClick={sendMessage}
+                            disabled={!input.trim() || isThinking}
+                            className="absolute right-2 top-2 p-1.5 rounded-lg text-blue-500 hover:text-blue-400 disabled:opacity-30 transition-colors"
+                        >
+                            <Send size={14} />
+                        </button>
+                    </div>
+                </div>
+
+                {/* Scanlines Overlay */}
+                <div className="absolute inset-0 pointer-events-none bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-10 mix-blend-overlay" />
+                <div className="absolute inset-0 pointer-events-none bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%),linear-gradient(90deg,rgba(255,0,0,0.06),rgba(0,255,0,0.02),rgba(0,0,255,0.06))] z-20 bg-[length:100%_2px,3px_100%] pointer-events-none opacity-20" />
             </div>
 
-            <div className="p-4 border-t border-white/10 bg-white/5">
-              <div className="relative">
-                <input
-                  type="text"
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
-                  placeholder="Type a command..."
-                  className="w-full bg-black/20 border border-white/10 rounded-xl py-3 pl-4 pr-12 text-sm text-white focus:outline-none focus:ring-1 focus:ring-purple-500 transition-all placeholder:text-zinc-500"
-                />
-                <button
-                  onClick={sendMessage}
-                  disabled={!input.trim() || isThinking}
-                  className="absolute right-2 top-2 p-1.5 rounded-lg bg-purple-600 text-white hover:bg-purple-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                >
-                  <Send size={16} />
-                </button>
-              </div>
-            </div>
           </motion.div>
         )}
       </AnimatePresence>
