@@ -1,56 +1,51 @@
 # Runtime Mechanics
 
-The `@arkjs/runtime` package is the engine that powers your AI-enabled UI. It manages the lifecycle of actions, handles execution requests from the AI, and coordinates state updates.
+This document explains how `@arkjs/runtime` manages the execution flow, state synchronization, and context switching.
 
-## 1. The Runtime Instance
+## The Event Loop
 
-At the heart of the system is the `ArkJSRuntime` class. It acts as a central registry and event bus.
+At its core, the ArkJS runtime is a React Context Provider combined with an event emitter.
 
-*   **Registry**: Keeps track of all currently mounted components and their actions.
-*   **Event Bus**: Emits events for toasts, confirmations, and errors.
-*   **State Store**: Maintains a map of component state (if using `ctx.setState`).
+1.  **Mounting**:
+    *   When a component using `useAction` mounts, it calls `runtime.register()`.
+    *   This generates a unique `actionId` (e.g., `ComponentID.randomString`).
+    *   It also registers the component's name and any associated `useArkState` values.
 
-The `ArkRuntimeProvider` ensures there is a single instance of this runtime available throughout your component tree.
+2.  **State Sync**:
+    *   The `useArkState` hook listens for local state changes.
+    *   On change, it calls `runtime.setComponentState(componentId, newState)`.
+    *   The runtime stores this in a `componentState` Map, keyed by `componentId`.
+    *   This state is later aggregated into the `getGlobalContext()` payload sent to the AI.
 
-## 2. Action Registration
+3.  **Discovery**:
+    *   When the AI wants to execute a tool (e.g. `Card.update`), it sends a request.
+    *   The runtime uses an inverted index (`actionIndex: Map<ToolName, Set<ActionId>>`) to find all active instances of that tool.
+    *   Why multiple instances? If you have a list of 10 Cards, there are 10 `Card.update` actions available.
 
-When a component using `useAction` mounts, it registers itself with the runtime.
+4.  **Execution**:
+    *   The runtime calls `action.execute(input, context)`.
+    *   **Context Injection**: The `context` object provides:
+        *   `getState()`: Access to the component's synced state.
+        *   `setState()`: Ability to update that state.
+        *   `showToast()`: Feedback to the user.
+        *   `requestConfirmation()`: Blocking UI prompt.
 
-```typescript
-// internal logic simplified
-runtime.register({
-  componentId: 'unique_react_id',
-  name: 'updateTitle',
-  execute: (input) => { ... } // Closure with access to component state
-});
-```
+## State Management
 
-The runtime generates a unique ID for this instance (e.g., `CardComponent.x8s9d`). This is critical because **multiple instances** of the same component can exist on the screen. The AI needs to know *which specific card* to update.
+ArkJS uses a **Hybrid State Model**:
 
-### Semantic Indexing
+*   **Local UI State**: Managed by React (`useState`, `useReducer`) inside the component. This ensures fast, jank-free updates.
+*   **Global Context**: Managed by ArkJS Runtime. This is a read-only snapshot (from the AI's perspective) of the UI.
+*   **Synchronization**: `useArkState` bridges the gap. It keeps the global context fresh.
 
-To support natural language requests like "Update the card", the runtime also maintains an index mapping tool names (from the manifest) to active instances.
+### Why not Redux/Zustand?
 
-`CardDesigner.updateContent` -> `[instance_1, instance_2]`
+While you can use external state libraries, `useArkState` is designed specifically for **Component-Local State**. AI agents often interact with specific *instances* of UI elements (e.g., "Delete *this* item", "Edit *that* card").
 
-When the AI calls a tool by name, the runtime can resolve it to the correct instance(s).
+By binding state to the component instance ID, we give the AI precise context about *which* element it is manipulating.
 
-## 3. Execution Flow
+## Security & Authorization
 
-When an LLM decides to call a tool, the request flows through the runtime:
-
-1.  **Lookup**: The runtime finds the registered action by ID.
-2.  **Validation**: The input arguments are validated against the Zod schema defined in `useAction`. This happens *before* your code runs, catching invalid AI outputs early.
-3.  **Context Injection**: The runtime creates an `ActionContext` containing utilities like `showToast` and `requestConfirmation`.
-4.  **Execution**: The registered `execute` function is called.
-    *   Crucially, this function runs in the **closure of the React component**. This means it can access `useState` setters, `useContext` values, and other hooks.
-5.  **Result**: The return value is sent back to the AI.
-
-## 4. The Event Loop
-
-The runtime uses a lightweight pub/sub system to communicate with the UI.
-
-*   **Toasts**: When `ctx.showToast` is called, an event is emitted. The `ArkRuntimeProvider` listens for this and displays the message.
-*   **Confirmations**: `ctx.requestConfirmation` pauses execution until the user approves via a dialog (handled by the provider).
-
-This decoupled architecture allows ArkJS to work with any UI library or framework, as long as the provider is set up correctly.
+*   **Server-Side Gating**: Although execution happens on the client, the initial tool call request goes through your Next.js API route (`/api/chat`).
+*   **Auth Policy**: Actions can define an `authPolicy` metadata field. Your API route can check this against the user's session before forwarding the tool call to the client.
+*   **Confirmation**: Actions can set `requiresConfirmation: true`. The runtime intercepts execution and prompts the user (via `window.confirm` or custom UI) before proceeding.
