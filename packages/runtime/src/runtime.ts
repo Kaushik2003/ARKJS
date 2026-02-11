@@ -1,4 +1,4 @@
-import { ActionContext, RegisteredAction, RuntimeInterface, Logger } from '@arkjs/core';
+import { ActionContext, RegisteredAction, RuntimeInterface, Logger, RegisteredContext, ContextProvider } from '@arkjs/core';
 import { z } from 'zod';
 
 /**
@@ -21,6 +21,7 @@ class ConsoleLogger implements Logger {
 export class ArkJSRuntime implements RuntimeInterface {
   private actions = new Map<string, RegisteredAction>();
   private componentState = new Map<string, any>();
+  private contextProviders = new Map<string, RegisteredContext>(); // Key: id (componentId.key)
   private listeners = new Set<(event: any) => void>();
 
   // Fast lookup index: "ComponentName.ActionName" -> Set<ActionId>
@@ -29,6 +30,9 @@ export class ArkJSRuntime implements RuntimeInterface {
 
   // Fast lookup: componentId -> componentName for getGlobalContext
   private componentNameIndex = new Map<string, string>();
+
+  // Scope index: scope -> Set<ActionId>
+  private scopeIndex = new Map<string, Set<string>>();
 
   public sessionId: string;
   public userId?: string;
@@ -61,6 +65,16 @@ export class ArkJSRuntime implements RuntimeInterface {
       this.actionIndex.get(key)!.add(id);
     }
 
+    // Index by scopes
+    if (action.metadata.scopes) {
+      for (const scope of action.metadata.scopes) {
+        if (!this.scopeIndex.has(scope)) {
+          this.scopeIndex.set(scope, new Set());
+        }
+        this.scopeIndex.get(scope)!.add(id);
+      }
+    }
+
     // Track componentId -> componentName for fast context lookup
     if (action.componentName) {
       this.componentNameIndex.set(action.componentId, action.componentName);
@@ -72,15 +86,29 @@ export class ArkJSRuntime implements RuntimeInterface {
 
   unregister(actionId: string): void {
     const action = this.actions.get(actionId);
-    if (action && action.componentName && action.name) {
-       const key = `${action.componentName}.${action.name}`;
-       const set = this.actionIndex.get(key);
-       if (set) {
-         set.delete(actionId);
-         if (set.size === 0) {
-           this.actionIndex.delete(key);
+    if (action) {
+      if (action.componentName && action.name) {
+         const key = `${action.componentName}.${action.name}`;
+         const set = this.actionIndex.get(key);
+         if (set) {
+           set.delete(actionId);
+           if (set.size === 0) {
+             this.actionIndex.delete(key);
+           }
          }
-       }
+      }
+
+      if (action.metadata.scopes) {
+        for (const scope of action.metadata.scopes) {
+          const set = this.scopeIndex.get(scope);
+          if (set) {
+            set.delete(actionId);
+            if (set.size === 0) {
+              this.scopeIndex.delete(scope);
+            }
+          }
+        }
+      }
     }
     this.actions.delete(actionId);
     this.logger.debug(`Unregistered action: ${actionId}`);
@@ -88,6 +116,12 @@ export class ArkJSRuntime implements RuntimeInterface {
 
   getActionsByToolName(toolName: string): RegisteredAction[] {
     const ids = this.actionIndex.get(toolName);
+    if (!ids) return [];
+    return Array.from(ids).map(id => this.actions.get(id)!).filter(Boolean) as RegisteredAction[];
+  }
+
+  getActionsByScope(scope: string): RegisteredAction[] {
+    const ids = this.scopeIndex.get(scope);
     if (!ids) return [];
     return Array.from(ids).map(id => this.actions.get(id)!).filter(Boolean) as RegisteredAction[];
   }
@@ -104,16 +138,46 @@ export class ArkJSRuntime implements RuntimeInterface {
    *
    * For V1, we will return the state managed by `setComponentState`.
    */
-  async getGlobalContext(): Promise<Record<string, any>> {
+  async getGlobalContext(activeScopes?: string[]): Promise<Record<string, any>> {
     const context: Record<string, any> = {};
 
+    // 1. Raw Component State (Legacy / useArkState)
+    // Filter this? Currently we just dump it all or group by component name.
+    // Ideally we would filter by activeScopes if components were scoped.
     for (const [componentId, state] of this.componentState.entries()) {
         const componentName = this.componentNameIndex.get(componentId) || 'UnknownComponent';
+
+        // NOTE: Future optimization: filter components that don't match active scopes
+        // (If we attach scopes to components, not just actions)
 
         if (!context[componentName]) {
             context[componentName] = [];
         }
         context[componentName].push(state);
+    }
+
+    // 2. Computed Context Providers (useArkContext)
+    for (const [id, regCtx] of this.contextProviders.entries()) {
+        try {
+            const value = regCtx.provider();
+            // TODO: Filtering by scope if contexts are scoped in future
+
+            // Merge into context object
+            // Key is 'Timeline', 'ProjectSettings', etc.
+            // If multiple components provide 'Timeline', we might need an array or merge strategy.
+            // For now, let's assume keys are unique or we push to array.
+            if (context[regCtx.key]) {
+                if (!Array.isArray(context[regCtx.key])) {
+                    context[regCtx.key] = [context[regCtx.key]];
+                }
+                (context[regCtx.key] as any[]).push(value);
+            } else {
+                context[regCtx.key] = value;
+            }
+
+        } catch (e) {
+            this.logger.error(`Failed to execute context provider ${regCtx.key}`, e);
+        }
     }
 
     return context;
@@ -129,6 +193,18 @@ export class ArkJSRuntime implements RuntimeInterface {
       this.componentNameIndex.set(componentId, componentName);
     }
     this.emit('state-change', { componentId, state });
+  }
+
+  registerContextProvider(componentId: string, key: string, provider: ContextProvider): void {
+      const id = `${componentId}.${key}`;
+      this.contextProviders.set(id, { id, key, componentId, provider });
+      this.logger.debug(`Registered context provider: ${key} (${componentId})`);
+  }
+
+  unregisterContextProvider(componentId: string, key: string): void {
+      const id = `${componentId}.${key}`;
+      this.contextProviders.delete(id);
+      this.logger.debug(`Unregistered context provider: ${key} (${componentId})`);
   }
 
   /**

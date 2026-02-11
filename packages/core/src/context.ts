@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import { RegisteredAction, ActionContext, Logger } from './types';
+import { RegisteredAction, ActionContext, Logger, ContextProvider } from './types';
 
 /**
  * Interface defining the capabilities of the ArkJS Runtime.
@@ -37,12 +37,18 @@ export interface RuntimeInterface {
   /**
    * Returns a snapshot of the current UI state from registered components.
    * This allows sending the "screen context" to the LLM.
+   *
+   * @param activeScopes Optional list of scopes to filter the context.
    */
-  getGlobalContext(): Promise<Record<string, any>>;
+  getGlobalContext(activeScopes?: string[]): Promise<Record<string, any>>;
 
   // Component State Management
   getComponentState(componentId: string): any;
   setComponentState(componentId: string, state: any, componentName?: string): void;
+
+  // Context Provider Management (useArkContext)
+  registerContextProvider(componentId: string, key: string, provider: ContextProvider): void;
+  unregisterContextProvider(componentId: string, key: string): void;
 
   // Global context properties
   sessionId: string;

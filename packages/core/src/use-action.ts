@@ -81,7 +81,8 @@ export function useAction<TInput, TOutput>(
         examplePrompts: config.examplePrompts,
         requiresConfirmation: config.requiresConfirmation,
         authPolicy: config.authPolicy,
-        sideEffects: config.sideEffects
+        sideEffects: config.sideEffects,
+        scopes: config.scopes
       }
     });
 

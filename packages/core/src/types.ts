@@ -15,6 +15,8 @@ export interface ActionMetadata {
   authPolicy?: 'public' | 'authenticated' | 'admin';
   /** List of side effects (e.g. 'modifies-timeline') for UI coordination. */
   sideEffects?: string[];
+  /** Context scopes this tool belongs to (e.g. 'timeline', 'audio'). */
+  scopes?: string[];
 }
 
 /**
@@ -70,6 +72,7 @@ export interface ActionConfig<TInput, TOutput> {
   requiresConfirmation?: boolean;
   authPolicy?: 'public' | 'authenticated' | 'admin';
   sideEffects?: string[];
+  scopes?: string[];
 }
 
 /**
@@ -103,3 +106,18 @@ export interface ActionState<TOutput> {
 export type HybridAction<TInput, TOutput> =
   ((input: TInput) => Promise<TOutput>) &
   ActionState<TOutput>;
+
+/**
+ * A provider function that returns the semantic context for a component.
+ */
+export type ContextProvider<T = any> = () => T;
+
+/**
+ * Metadata for a registered context provider.
+ */
+export interface RegisteredContext {
+  id: string; // componentId.key
+  key: string; // The semantic name (e.g. "Timeline")
+  componentId: string;
+  provider: ContextProvider;
+}
