@@ -61,7 +61,7 @@ export function ActionChat() {
 
       const data = await response.json();
 
-      if (data.choices[0].message.tool_calls) {
+      if (data.choices?.[0]?.message?.tool_calls) {
           const toolCalls = data.choices[0].message.tool_calls;
           const toolOutputs = [];
 
@@ -105,8 +105,10 @@ export function ActionChat() {
                   }]);
               }
           }
-      } else {
+      } else if (data.choices?.[0]?.message?.content) {
           setMessages(prev => [...prev, { role: 'assistant', content: data.choices[0].message.content }]);
+      } else {
+          setMessages(prev => [...prev, { role: 'assistant', content: "No response received." }]);
       }
 
     } catch (error) {

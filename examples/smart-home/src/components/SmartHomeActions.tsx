@@ -39,6 +39,7 @@ export function SmartHomeActions() {
     return { success: true, message: `Updated ${roomId} lights` };
   }, {
     name: 'controlLights',
+    componentName: 'SmartHomeActions',
     description: 'Turn lights on/off or set brightness for specific rooms.',
     scopes: ['lighting', 'automation'],
     schema: {
@@ -58,6 +59,7 @@ export function SmartHomeActions() {
     return { success: true, currentTemp: thermostat.temperature, target: targetTemp ?? thermostat.targetTemp };
   }, {
     name: 'manageThermostat',
+    componentName: 'SmartHomeActions',
     description: 'Adjust the home temperature or change HVAC mode.',
     scopes: ['climate'],
     schema: {
@@ -77,6 +79,7 @@ export function SmartHomeActions() {
     return { success: true, status: 'Home secured' };
   }, {
     name: 'secureHome',
+    componentName: 'SmartHomeActions',
     description: 'Lock doors, close garage, or arm the security system.',
     scopes: ['security'],
     requiresConfirmation: true, // Critical action!
