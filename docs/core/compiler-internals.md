@@ -1,90 +1,63 @@
 # Compiler Internals
 
-The `@arkjs/compiler` package is the bridge between your static codebase and the dynamic runtime. It is responsible for analyzing your React components at build time to extract tool definitions without running the code.
+This document details how `@arkjs/compiler` extracts metadata from your React codebase.
 
-## The Problem
+## Overview
 
-Traditional function calling with LLMs requires sending a JSON Schema of available tools. Manually keeping this schema in sync with your code is error-prone. ArkJS solves this by **inferring** the schema directly from your implementation.
+ArkJS uses a **Static Analysis** approach. Instead of running your code to find tools, it parses the Abstract Syntax Tree (AST) of your source files. This happens during the build process (via Webpack/Next.js plugin).
 
-## How it Works
+## The Extraction Process
 
-The compiler is a Next.js/Webpack plugin that runs during the build process. It uses `ts-morph` (a wrapper around the TypeScript Compiler API) to perform static analysis.
+1.  **Plugin Hook**: The `ArkJSWebpackPlugin` hooks into `compiler.hooks.beforeCompile` (and `watchRun` for HMR).
+2.  **Project Initialization**: We use `ts-morph` to load your `tsconfig.json` and create a virtual representation of your project.
+3.  **File Scanning**:
+    *   **Full Scan**: On the first build, we iterate through all source files (`.ts`, `.tsx`) excluding `node_modules`.
+    *   **Incremental Scan**: On subsequent builds (watch mode), we only re-process files that have changed on disk.
+4.  **AST Traversal**: For each file, we look for `CallExpression` nodes matching `useAction`.
+5.  **Metadata Extraction**: We analyze the arguments passed to `useAction` to extract:
+    *   **Action Name**: Inferred from the variable name, function name, or explicit `name` property.
+    *   **Description**: Extracted from JSDoc comments or the `description` property.
+    *   **Schema**: We recursively parse the Zod schema definition.
 
-### 1. AST Traversal
+## Schema Parsing (`parseZodChain`)
 
-The `Extractor` class scans your source files for `CallExpression` nodes matching `useAction`.
+One of the most complex parts of the compiler is converting Zod chains into JSON Schema.
 
 ```typescript
-// packages/compiler/src/extractor.ts
-const callExpressions = sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression);
-// ... checks if expression.getText() === 'useAction'
-```
-
-It identifies the call and extracts the arguments.
-
-### 2. Zod Schema Extraction
-
-The most complex part is converting Zod schema definitions (which are runtime code) into a static JSON object. The compiler recursively parses the AST of the Zod chain.
-
-**Example Input:**
-```typescript
+// Source
 z.object({
-  title: z.string().describe('The headline')
+  name: z.string().describe('The user name')
 })
 ```
 
-**AST Analysis:**
-1.  Finds `z.object`.
-2.  Iterates over properties in the object literal.
-3.  Sees `title`.
-4.  Parses the initializer `z.string().describe(...)`.
-    *   It sees a call to `.describe()`.
-    *   It extracts the argument `'The headline'`.
-    *   It recurses on the expression `z.string()`.
-    *   It identifies the base type as `string`.
+The compiler sees this as a series of nested `CallExpression` and `PropertyAccessExpression` nodes.
 
-This results in:
-```json
-{
-  "type": "object",
-  "properties": {
-    "title": { "type": "string", "description": "The headline" }
-  },
-  "required": ["title"]
-}
-```
+1.  **`z.object(...)`**: Detected as a call to `object`. We traverse the ObjectLiteral passed as an argument.
+2.  **`z.string()`**: Detected as a property access to `string`. Mapped to `{ type: 'string' }`.
+3.  **`.describe(...)`**: We extract the string literal argument and add it to the schema's `description` field.
 
-### 3. JSDoc Metadata
+### Supported Zod Features
 
-The compiler also looks for JSDoc comments attached to the `useAction` call or its variable declaration to extract metadata like prompts and descriptions.
+*   **Primitives**: `string`, `number`, `boolean`
+*   **Complex Types**:
+    *   `z.object()`: Recursive parsing of properties.
+    *   `z.array()`: Parses the item schema.
+    *   `z.enum()`: Extracts the array of allowed values.
+    *   `z.literal()`: Extracts the specific constant value.
+    *   `z.nullable()` / `z.optional()`: Adds `null` to the type or marks as optional.
+*   **Plain Objects**: You can also pass a plain object literal, which is treated as an implicit `z.object`.
 
-```typescript
-/**
- * @description Updates the card content
- * @prompt change the card text to ...
- */
-const [updateContent] = useAction(...)
-```
+## Incremental Compilation
 
-The `Extractor` parses these tags and adds them to the tool definition.
+To ensure fast hot-reloads in Next.js, the `Extractor` maintains a memory cache:
 
-### 4. Manifest Generation
+*   `actionCache`: A `Map<FilePath, Action[]>` storing the tools found in each file.
 
-Finally, all discovered tools are aggregated into a single JSON file: `.arkjs/tools.json`.
+When `watchRun` triggers:
+1.  Webpack provides a list of `modifiedFiles`.
+2.  We update the `ts-morph` source file for each change.
+3.  We re-scan *only* those files.
+4.  We update the `actionCache` for those files.
+5.  We regenerate the global `.arkjs/tools.json` manifest from the cache.
 
-```json
-{
-  "tools": [
-    {
-      "id": "CardDesigner.updateContent",
-      "name": "updateContent",
-      "component": "CardDesigner",
-      "description": "Updates the card content",
-      "prompts": ["change the card text to ..."],
-      "schema": { ... }
-    }
-  ]
-}
-```
-
-This file serves as the "contract" that the runtime and the AI use to understand what capabilities your application has.
+This turns an O(N) operation into an O(1) operation (relative to project size) for typical edits.

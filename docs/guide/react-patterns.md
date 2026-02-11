@@ -1,141 +1,114 @@
 # React Patterns
 
-ArkJS integrates seamlessly with React's component model. Here are common patterns for building robust AI-powered interfaces.
+This guide covers advanced patterns for building interactive AI-powered UIs with ArkJS.
 
-## 1. Managing Local State
+## 1. Optimistic Updates
 
-The most common pattern is updating local component state directly within an action. Since `execute` runs in the component's closure, it has access to state setters.
+Since actions return Promises, you can implement optimistic updates just like any other async operation.
+
+```tsx
+function LikeButton({ initialCount }) {
+  const [likes, setLikes] = useState(initialCount);
+
+  const likeAction = useAction(async () => {
+    // Optimistic Update
+    setLikes(prev => prev + 1);
+
+    try {
+      await api.likePost();
+    } catch (e) {
+      // Rollback
+      setLikes(prev => prev - 1);
+      throw e; // Let ArkJS handle the error
+    }
+  }, { name: 'likePost', schema: {} });
+
+  return <button onClick={() => likeAction({})}>Like ({likes})</button>;
+}
+```
+
+## 2. Shared Component State
+
+Sometimes multiple actions need to share the same state context. Use `useArkState` at the top level of your component.
 
 ```tsx
 function TodoList() {
-  const [todos, setTodos] = useState<string[]>([]);
+  const [todos, setTodos] = useArkState([], 'TodoList');
 
-  useAction({
-    name: 'addTodo',
-    schema: z.object({ text: z.string() }),
-    execute: async ({ text }) => {
-      setTodos(prev => [...prev, text]);
-      return { success: true };
-    }
-  }, 'TodoList');
+  const addTodo = useAction(async ({ text }) => {
+    setTodos(prev => [...prev, { id: Date.now(), text }]);
+  }, { schema: { text: z.string() } });
 
-  // ... render todos
+  const removeTodo = useAction(async ({ id }) => {
+    setTodos(prev => prev.filter(t => t.id !== id));
+  }, { schema: { id: z.number() } });
+
+  // Both actions now operate on the shared 'todos' state visible to AI
 }
 ```
 
-## 2. Handling Async Operations & Loading States
+## 3. Composition: Using Actions as Props
 
-The `state` object returned by `useAction` provides flags for loading, error, and success states.
+You can pass actions down to child components. The child can trigger the action, but the logic remains in the parent where the state lives.
 
 ```tsx
-function DataFetcher() {
-  const [data, setData] = useState(null);
+function Parent() {
+  const updateData = useAction(async (data) => { /* ... */ }, { ... });
 
-  const [fetchData, state] = useAction({
-    name: 'fetchData',
-    schema: z.object({ query: z.string() }),
-    execute: async ({ query }) => {
-      const result = await fetch(`/api/search?q=${query}`).then(r => r.json());
-      setData(result);
-      return result;
-    }
-  }, 'DataFetcher');
+  return <Child onUpdate={updateData} />;
+}
 
-  if (state.isPending) return <Spinner />;
-  if (state.isError) return <ErrorDisplay error={state.error} />;
-
-  return <DataView data={data} />;
+function Child({ onUpdate }) {
+  return <button onClick={() => onUpdate({ foo: 'bar' })}>Update</button>;
 }
 ```
 
-## 3. Dependent State & Side Effects
+## 4. Conditional Rendering & Action Lifecycle
 
-Actions can trigger side effects like toasts or navigation.
+Actions are tied to the component lifecycle. If a component unmounts, its actions are unregistered.
+
+*   **Pattern**: Use conditional rendering to show/hide tools based on UI state.
+*   **Example**: Only show "Edit" actions when in "Edit Mode".
 
 ```tsx
-import { useRouter } from 'next/navigation';
+function Card() {
+  const [isEditing, setIsEditing] = useState(false);
 
-function CheckoutForm() {
-  const router = useRouter();
+  // This action is always available
+  const toggleEdit = useAction(async () => setIsEditing(v => !v), { name: 'toggleEdit' });
 
-  useAction({
-    name: 'submitOrder',
-    schema: z.object({ address: z.string() }),
-    execute: async ({ address }, ctx) => {
-      // 1. Show processing toast
-      ctx.showToast('Processing order...', 'info');
-<<<<<<< HEAD
+  return (
+    <div>
+      {isEditing ? (
+        <EditForm onSave={toggleEdit} />
+      ) : (
+        <DisplayView onEdit={toggleEdit} />
+      )}
+    </div>
+  );
+}
 
-=======
+function EditForm({ onSave }) {
+  // This action is only registered when the form is mounted!
+  const saveChanges = useAction(async (data) => {
+    await saveData(data);
+    onSave();
+  }, { name: 'saveChanges' });
 
->>>>>>> origin/main
-      // 2. Perform logic
-      await processPayment(address);
-
-      // 3. Navigate
-      router.push('/success');
-<<<<<<< HEAD
-
-=======
-
->>>>>>> origin/main
-      return { orderId: '123' };
-    }
-  }, 'CheckoutForm');
   // ...
 }
 ```
 
-## 4. Nested Components & Scope
+## 5. Error Handling
 
-ArkJS automatically scopes actions to the component instance. If you render multiple instances of a component, each registers its own unique action ID (e.g., `Card.updateTitle_instance1`, `Card.updateTitle_instance2`).
-
-This allows the AI to target a *specific* card on the screen.
+ArkJS catches errors thrown inside `execute` and exposes them via `action.error`.
 
 ```tsx
-function Card({ id, initialTitle }) {
-  const [title, setTitle] = useState(initialTitle);
+const myAction = useAction(async () => {
+  throw new Error("Something went wrong!");
+});
 
-  useAction({
-    name: 'updateTitle',
-    schema: z.object({ newTitle: z.string() }),
-    execute: async ({ newTitle }) => {
-      setTitle(newTitle);
-    }
-  }, `Card_${id}`); // Explicitly naming helps debugging
-
-  return <div className="card">{title}</div>;
+if (myAction.isError) {
+  return <ErrorBanner message={myAction.error.message} />;
 }
-
-function Board() {
-  return (
-    <>
-      <Card id="1" initialTitle="First" />
-      <Card id="2" initialTitle="Second" />
-    </>
-  );
-}
-```
-
-## 5. Optimistic UI
-
-For instant feedback, update the state immediately. If the operation fails, revert it.
-
-```tsx
-useAction({
-  name: 'deleteItem',
-  schema: z.object({ id: z.string() }),
-  execute: async ({ id }, ctx) => {
-    const previous = items;
-    setItems(current => current.filter(i => i.id !== id));
-
-    try {
-      await api.delete(id);
-    } catch (err) {
-      setItems(previous); // Revert on error
-      ctx.showToast('Failed to delete', 'error');
-      throw err;
-    }
-  }
-}, 'List');
 ```

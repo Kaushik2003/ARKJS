@@ -10,24 +10,26 @@ graph TD
     B -->|Defines| C[useAction]
 
     subgraph Build Time
-    D[Compiler Plugin] -->|Scans| B
-    D -->|Extracts Schema| E[tools.json]
+    D[Compiler Plugin] -->|Watches| B
+    D -->|Incremental Scan| E[tools.json]
     end
 
     subgraph Runtime
     F[Browser] -->|Registers| G[ArkJS Runtime]
-    H[User] -->|Chats| I[Chat Interface]
-    I -->|Sends Msg| J[Server API]
+    B -->|Syncs| H[useArkState]
+    H -->|Updates| G
+    I[User] -->|Chats| J[Chat Interface]
+    J -->|Sends Msg| K[Server API]
     end
 
     subgraph AI Processing
-    J -->|Reads| E
-    J -->|Calls| K[LLM Provider]
-    K -->|Returns| L[Tool Call]
+    K -->|Reads| E
+    K -->|Calls| L[LLM Provider]
+    L -->|Returns| M[Tool Call]
     end
 
-    L -->|Response| I
-    I -->|Executes| G
+    M -->|Response| J
+    J -->|Executes| G
     G -->|Updates| B
 ```
 
@@ -36,13 +38,13 @@ graph TD
 1.  **Compiler (`@arkjs/compiler`)**:
     *   Runs during `next build` or `next dev`.
     *   Uses `ts-morph` to build an AST of your source code.
-    *   Finds `useAction` calls and parses the Zod schema definitions.
-    *   Generates `.arkjs/tools.json` which serves as the "contract" for the AI.
+    *   Supports **Incremental Compilation**: Only re-scans changed files during development for fast HMR.
+    *   Extracts complex Zod schemas (objects, arrays, enums, literals) and generates `.arkjs/tools.json`.
     *   **[Read the Deep Dive](./compiler-internals.md)**
 
 2.  **Runtime (`@arkjs/runtime`)**:
     *   A React Context provider that acts as a central registry.
-    *   Components register themselves when they mount.
+    *   Components register actions via `useAction` and state via `useArkState`.
     *   This allows the AI to "see" only what is currently on the screen.
     *   Handles execution flow, error catching, and logging.
     *   **[Read the Deep Dive](./runtime-mechanics.md)**
@@ -52,5 +54,5 @@ graph TD
     *   Standardizes the chat request/response format.
 
 4.  **Core (`@arkjs/core`)**:
-    *   Contains the `useAction` hook.
-    *   Returns a tuple `[trigger, state]` (like React Query) to make building UIs easy.
+    *   Contains the `useAction` hook (Streamlined V2 API).
+    *   Contains the `useArkState` hook for state synchronization.
