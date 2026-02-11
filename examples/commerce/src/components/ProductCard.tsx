@@ -4,6 +4,9 @@ import { useCommerce, Product } from '@/lib/store';
 export function ProductCard({ product }: { product: Product }) {
   const { addToCart } = useCommerce();
 
+  // Create a pseudo-random but stable number based on product ID for rating count
+  const ratingCount = product.id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0) * 13 % 5000 + 50;
+
   return (
     <div className="bg-white p-4 border border-gray-200 rounded-sm flex flex-col h-full hover:shadow-lg transition-shadow duration-200">
       {/* Image Area */}
@@ -33,7 +36,7 @@ export function ProductCard({ product }: { product: Product }) {
                     <Star key={i} size={14} fill={i < Math.floor(product.rating) ? "currentColor" : "none"} strokeWidth={i < Math.floor(product.rating) ? 0 : 2} />
                 ))}
             </div>
-            <span className="text-amazon-blue hover:underline cursor-pointer">{Math.floor(Math.random() * 5000) + 50}</span>
+            <span className="text-amazon-blue hover:underline cursor-pointer">{ratingCount}</span>
         </div>
 
         {/* Price */}
