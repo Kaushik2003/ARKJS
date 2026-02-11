@@ -3,7 +3,7 @@
 import { useArkRuntime } from '@arkjs/core';
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Loader2, Sparkles, ShoppingCart, Tag, ExternalLink } from 'lucide-react';
+import { Search, Loader2, Sparkles, ShoppingCart, Tag, ExternalLink, MessageSquare } from 'lucide-react';
 import clsx from 'clsx';
 import { useCommerce } from '@/lib/store';
 
@@ -14,8 +14,7 @@ interface Message {
   name?: string;
 }
 
-export function CommandPalette() {
-  const [isOpen, setIsOpen] = useState(false);
+export function CommandPalette({ isOpen, onClose }: { isOpen: boolean, onClose: () => void }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isThinking, setIsThinking] = useState(false);
@@ -24,21 +23,6 @@ export function CommandPalette() {
 
   // Runtime integration
   const runtime = useArkRuntime();
-
-  // Keyboard shortcut (Cmd+K)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault();
-        setIsOpen(prev => !prev);
-      }
-      if (e.key === 'Escape') {
-        setIsOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
 
   // Focus input when opened
   useEffect(() => {
@@ -57,6 +41,7 @@ export function CommandPalette() {
   // Runtime listeners for visual feedback
   useEffect(() => {
     const unsubStart = runtime.subscribe((event) => {
+        console.log('[Runtime Event]', event);
         if (event.type === 'tool:start') setIsThinking(true);
         if (event.type === 'tool:end' || event.type === 'error') setIsThinking(false);
     });
@@ -66,22 +51,56 @@ export function CommandPalette() {
   const sendMessage = async () => {
     if (!input.trim()) return;
 
+    // 1. Get the current application state from the runtime
+    let systemContext = '';
+    try {
+        const globalContext = await runtime.getGlobalContext();
+        if (globalContext) {
+            systemContext = `Current Application State:\n${JSON.stringify(globalContext, null, 2)}`;
+        }
+    } catch (e) {
+        console.warn('Failed to get runtime context:', e);
+    }
+
+    // 2. Construct messages payload
+    // We prepend the context as a system message or append it to the last user message invisibly
     const userMsg: Message = { role: 'user', content: input };
+
+    // Check if we already have a system message, if not add one with context
+    let messagesPayload = [...messages];
+    if (systemContext) {
+        // Find existing system message or create new one
+        const sysIndex = messagesPayload.findIndex(m => m.role === 'system');
+        if (sysIndex >= 0) {
+            messagesPayload[sysIndex] = { role: 'system', content: `You are a helpful commerce assistant.\n${systemContext}` };
+        } else {
+            messagesPayload = [{ role: 'system', content: `You are a helpful commerce assistant.\n${systemContext}` }, ...messagesPayload];
+        }
+    }
+
     const newMsgs = [...messages, userMsg];
     setMessages(newMsgs);
     setInput('');
     setIsThinking(true);
 
     try {
+      console.log('Sending message to /api/chat:', [...messagesPayload, userMsg]);
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: newMsgs }),
+        body: JSON.stringify({ messages: [...messagesPayload, userMsg] }),
       });
 
-      if (!response.ok) throw new Error('Failed to send message');
+      if (!response.ok) {
+        throw new Error(`Failed to send message: ${response.status} ${response.statusText}`);
+      }
 
       const data = await response.json();
+      console.log('Received response:', data);
+
+      if (data.error) {
+          throw new Error(data.error);
+      }
 
       if (data.choices?.[0]?.message?.tool_calls) {
           const toolCalls = data.choices[0].message.tool_calls;
@@ -89,6 +108,8 @@ export function CommandPalette() {
           for (const toolCall of toolCalls) {
               const { name, arguments: args } = toolCall.function;
               const toolName = name; // e.g. CommerceActions_addToCart
+
+              console.log('Processing tool call:', toolName, args);
 
               try {
                   const inputArgs = JSON.parse(args);
@@ -101,12 +122,15 @@ export function CommandPalette() {
 
                   // Resolve action ID from tool name
                   const actions = runtime.getActionsByToolName(toolName);
+                  console.log('Resolved actions:', actions);
+
                   if (!actions || actions.length === 0) {
-                      throw new Error(`Action not found: ${toolName}`);
+                      throw new Error(`Action not found: ${toolName}. ensure the component is mounted.`);
                   }
                   const actionId = actions[0].id;
 
                   const result = await runtime.executeAction(actionId, inputArgs);
+                  console.log('Action result:', result);
 
                   // Add tool output to history (invisible or summarized)
                   // For this demo, we'll just acknowledge success
@@ -118,7 +142,7 @@ export function CommandPalette() {
                   }]);
 
               } catch (e: any) {
-                  console.error(`Tool Execution Failed: ${e.message}`);
+                  console.error(`Tool Execution Failed:`, e);
                   setMessages(prev => [...prev, {
                       role: 'assistant',
                       content: `❌ Error: ${e.message}`
@@ -127,11 +151,13 @@ export function CommandPalette() {
           }
       } else if (data.choices?.[0]?.message?.content) {
           setMessages(prev => [...prev, { role: 'assistant', content: data.choices[0].message.content }]);
+      } else {
+          console.warn('No content or tool calls in response');
       }
 
-    } catch (error) {
-      console.error(error);
-      setMessages(prev => [...prev, { role: 'assistant', content: "Communication Error." }]);
+    } catch (error: any) {
+      console.error('Chat Error:', error);
+      setMessages(prev => [...prev, { role: 'assistant', content: `Communication Error: ${error.message}` }]);
     } finally {
       setIsThinking(false);
     }
@@ -146,7 +172,7 @@ export function CommandPalette() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={() => setIsOpen(false)}
+            onClick={onClose}
             className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-start justify-center pt-[15vh]"
           >
             {/* Modal */}
@@ -171,7 +197,7 @@ export function CommandPalette() {
                 />
                 <div className="flex items-center gap-2">
                     {isThinking && <Loader2 className="w-5 h-5 text-white/50 animate-spin" />}
-                    <span className="text-xs text-gray-500 font-mono border border-gray-600 rounded px-1.5 py-0.5">Esc</span>
+                    <span className="text-xs text-gray-500 font-mono border border-gray-600 rounded px-1.5 py-0.5 cursor-pointer hover:bg-white/10" onClick={onClose}>Esc</span>
                 </div>
               </div>
 
