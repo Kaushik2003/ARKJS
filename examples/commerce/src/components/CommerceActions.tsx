@@ -16,32 +16,36 @@ export function CommerceActions() {
   } = useCommerce();
 
   // 1. Context: Give AI visibility into the store
-  useArkContext('StoreState', () => ({
-    availableProducts: products.map(p => ({
-      id: p.id,
-      name: p.name,
-      price: p.price,
-      category: p.category,
-      rating: p.rating,
-      isPrime: p.isPrime
-    })),
-    cartContents: cart.map(item => {
-      const p = products.find(prod => prod.id === item.productId);
-      return {
-        id: item.productId,
-        name: p?.name,
-        qty: item.quantity,
-        subtotal: (p?.price || 0) * item.quantity
-      };
-    }),
-    cartTotal: cart.reduce((acc, item) => {
-      const p = products.find(prod => prod.id === item.productId);
-      return acc + ((p?.price || 0) * item.quantity);
-    }, 0).toFixed(2)
-  }), [products, cart]);
+  useArkContext('StoreState', () => {
+    // console.log('[CommerceActions] Generating StoreState context');
+    return {
+      availableProducts: products.map(p => ({
+        id: p.id,
+        name: p.name,
+        price: p.price,
+        category: p.category,
+        rating: p.rating,
+        isPrime: p.isPrime
+      })),
+      cartContents: cart.map(item => {
+        const p = products.find(prod => prod.id === item.productId);
+        return {
+          id: item.productId,
+          name: p?.name,
+          qty: item.quantity,
+          subtotal: (p?.price || 0) * item.quantity
+        };
+      }),
+      cartTotal: cart.reduce((acc, item) => {
+        const p = products.find(prod => prod.id === item.productId);
+        return acc + ((p?.price || 0) * item.quantity);
+      }, 0).toFixed(2)
+    };
+  }, [products, cart]);
 
   // 2. Action: Search/Filter Products
   useAction(async ({ query, minPrice, maxPrice, category }) => {
+    console.log('[CommerceActions] Executing findProducts', { query, minPrice, maxPrice, category });
     let results = searchProducts(query || '');
 
     if (minPrice !== undefined) results = results.filter(p => p.price >= minPrice);
@@ -66,8 +70,12 @@ export function CommerceActions() {
 
   // 3. Action: Add to Cart
   useAction(async ({ productId, quantity }) => {
+    console.log('[CommerceActions] Executing addToCart', { productId, quantity });
     const product = products.find(p => p.id === productId);
-    if (!product) throw new Error(`Product ${productId} not found`);
+    if (!product) {
+      console.error(`[CommerceActions] Product ${productId} not found`);
+      throw new Error(`Product ${productId} not found`);
+    }
 
     addToCart(productId, quantity, 'AI');
     return { success: true, message: `Added ${quantity} ${product.name} to cart` };
@@ -83,6 +91,7 @@ export function CommerceActions() {
 
   // 4. Action: Remove from Cart
   useAction(async ({ productId }) => {
+    console.log('[CommerceActions] Executing removeFromCart', { productId });
     removeFromCart(productId, 'AI');
     return { success: true, message: 'Removed item from cart' };
   }, {
@@ -96,6 +105,7 @@ export function CommerceActions() {
 
   // 5. Action: Update Quantity
   useAction(async ({ productId, quantity }) => {
+    console.log('[CommerceActions] Executing updateCartQuantity', { productId, quantity });
     updateQuantity(productId, quantity, 'AI');
     return { success: true, quantity };
   }, {
@@ -110,6 +120,7 @@ export function CommerceActions() {
 
   // 6. Action: Apply Coupon
   useAction(async ({ code }) => {
+    console.log('[CommerceActions] Executing applyCoupon', { code });
     if (code === 'SAVE20') {
       applyCoupon(code, 'AI');
       return { success: true, discount: '20%' };
